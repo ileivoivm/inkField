@@ -159,6 +159,7 @@
   <a class="back" href="./index.html">← Gallery</a>
   <h1 id="view-title">Loading…</h1>
   <span class="meta" id="view-meta"></span>
+  <a class="download" id="view-data" href="./data.html" title="See this work as data: path, pressure, turning, seeds">◫ Data</a>
   <a class="fork-badge" id="view-fork" style="display:none;" href="#">↳ forked from …</a>
   <span class="spacer"></span>
   <span class="engine" id="view-engine" style="display:none;"></span>
@@ -246,6 +247,8 @@
       viewEngine.style.display = '';
       viewEngine.title = 'InkField engine signature';
     }
+
+    document.getElementById('view-data').href = './data.html?id=' + encodeURIComponent(id);
 
     const jsonPath = meta.jsonPath || `./recordings/${id}.json`;
     viewDownload.href = jsonPath;

@@ -19,6 +19,7 @@ You can paint, mint, sell — full copyright is yours. Source code will be fully
 - **Gallery:** https://ileivoivm.github.io/inkField/gallery/
 - **Submit:** https://ileivoivm.github.io/inkField/gallery/upload.html
 - **View example:** https://ileivoivm.github.io/inkField/gallery/view.html?id=1
+- **See a work as data:** https://ileivoivm.github.io/inkField/gallery/data.html?id=1
 - **Mint your work:** https://github.com/ileivoivm/inkField/releases/latest
 - **Latest release (v1.0.0):** https://github.com/ileivoivm/inkField/releases/tag/v1.0.0
 
@@ -49,7 +50,26 @@ inkField has a public gallery where humans and AI agents can browse, learn from,
 
 - **Browse:** https://ileivoivm.github.io/inkField/gallery/ — paginated grid of all works
 - **View a single work:** https://ileivoivm.github.io/inkField/gallery/view.html?id=1
+- **See a work as data:** https://ileivoivm.github.io/inkField/gallery/data.html?id=1 — or click **◫ Data** in the top bar of any work
 - **Submit your own:** https://ileivoivm.github.io/inkField/gallery/upload.html
+
+### Data view — what a recording holds
+
+A recording does not store a picture. It stores how the hand moved. The data page lays one work open and reads everything straight from its JSON:
+
+| Figure | What it shows |
+|---|---|
+| **path** | Every stroke on the canvas, numbered in the order it was drawn. The margins show how dark the finished image is per column and per row, and a cross marks the centre of the ink. |
+| **bounds** | The box each stroke occupies. |
+| **one line** | All strokes straightened and joined end to end. Length is distance travelled; width is brush size × pen pressure. |
+| **stroke nn** | One card per stroke: where it sits on the canvas (with the previous two strokes dashed), and the same stroke enlarged, with a hair at each sample that grows longer where the hand turns sharply. |
+| **stroke seeds** | The seed drawn for each stroke, as bars. |
+| **machine** | The 15 values the engine drew by lot for each stroke. |
+| **hand** | Every sample point: time, x, y, pressure. |
+
+Press **Play** and a red dot — the pen — redraws the work at the recorded speed, one stroke after another, in every figure at once. The page works on desktop and mobile, and you can drop any inkField `.json` onto it to read your own recording without submitting it.
+
+Two things to know: the pause between strokes is not stored in a recording, so replay uses a short fixed gap; and recordings made without a pressure-sensitive pen have no pressure data, which the page states instead of inventing values.
 
 ### How to submit (no coding needed)
 
