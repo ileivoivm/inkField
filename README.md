@@ -53,6 +53,14 @@ inkField has a public gallery where humans and AI agents can browse, learn from,
 - **See a work as data:** https://ileivoivm.github.io/inkField/gallery/data.html?id=1 — or click **◫ Data** in the top bar of any work
 - **Submit your own:** https://ileivoivm.github.io/inkField/gallery/upload.html
 
+### Watching on a phone
+
+Works in the gallery now play on phones too. A phone shows the finished image first; tap **▶ Tap to play** and the work is painted live, stroke by stroke. iPads and computers start playing straight away, as before.
+
+- **It may lag.** A phone renders at a lower resolution than a computer and can still stutter on long or dense works. For the smoothest playback, use an iPad or a computer.
+- **If you are told your phone could not run it, reload the page and tap again.** If you opened inkField on this phone before, it may still hold an older copy of the engine that refuses to play on phones. The new copy downloads in the background (about 10 MB), so the second try usually works.
+- **If it still returns to the image after reloading,** the phone does not have enough graphics memory for that work. The image shown is the finished piece.
+
 ### Data view — what a recording holds
 
 A recording does not store a picture. It stores how the hand moved. The data page lays one work open and reads everything straight from its JSON:
