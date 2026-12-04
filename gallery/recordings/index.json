@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "updated": "2026-06-24",
+  "updated": "2026-12-04",
   "items": [
     {
       "id": "1",
@@ -2252,6 +2252,32 @@
       ],
       "thumbnail": "./thumbs/72.png?v=1782275286",
       "jsonPath": "./recordings/72.json"
+    },
+    {
+      "id": "73",
+      "title": "untitled",
+      "author": "aluan",
+      "date": "2026-12-04",
+      "engineVersion": "dev",
+      "canvasSize": {
+        "width": 1000,
+        "height": 565
+      },
+      "strokeCount": 20,
+      "durationSec": 27,
+      "brushModesUsed": [
+        1,
+        4
+      ],
+      "brushColorModesUsed": [
+        0
+      ],
+      "flowCount": 0,
+      "biteCount": 0,
+      "maskCount": 0,
+      "tags": [],
+      "thumbnail": "./thumbs/73.png?v=1796371309",
+      "jsonPath": "./recordings/73.json"
     }
   ]
 }
