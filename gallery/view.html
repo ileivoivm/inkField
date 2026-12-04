@@ -136,6 +136,51 @@
     background: var(--bg);
   }
 
+  /* 手機：先給封面，點一下才開始運算 */
+  .cover {
+    display: none;
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    padding: 20px;
+    background: var(--bg);
+    font-family: inherit;
+    color: var(--text);
+    cursor: pointer;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .cover.on { display: flex; }
+  .cover img {
+    max-width: 100%;
+    max-height: calc(100% - 120px);
+    min-height: 0;
+    object-fit: contain;
+    box-shadow: 0 2px 18px rgba(0,0,0,0.08);
+  }
+  .cover .tap {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 22px;
+    border: 1px solid var(--text);
+    border-radius: 999px;
+    font-size: 1em;
+    background: #fff;
+  }
+  .cover .note {
+    max-width: 30em;
+    font-size: 0.85em;
+    line-height: 1.5;
+    color: var(--muted);
+    text-align: center;
+  }
+  .cover .note:empty { display: none; }
+
   .loading {
     color: var(--muted);
     font-size: 0.9em;
@@ -168,6 +213,11 @@
 </div>
 
 <div class="iframe-wrap">
+  <button class="cover" id="cover" type="button" aria-label="Play this work">
+    <img id="cover-img" alt="">
+    <span class="tap">▶ Tap to play</span>
+    <span class="note" id="cover-note"></span>
+  </button>
   <iframe id="player" src="about:blank"></iframe>
 </div>
 
@@ -258,7 +308,73 @@
     // iframe 載入的是根目錄的 ../index.html，所以要改成相對根目錄的 "gallery/recordings/5.json?v=..."
     const rootRelative = jsonPath.replace(/^\.\//, 'gallery/');
     // 用 ?recording= 讓 index.html 同步預讀 canvasSize → p5 init 時就正確 → 不會 reload
-    player.src = '../index.html?recording=' + encodeURIComponent(rootRelative);
+    const playerUrl = '../index.html?recording=' + encodeURIComponent(rootRelative);
+
+    // 電腦和 iPad：直接跑。手機：先給封面，點一下才開始運算（跑不動就回到封面）。
+    if (!isPhone) { player.src = playerUrl; return; }
+    showCover(meta, playerUrl);
+  }
+
+  // 和引擎用同一個判斷：iPad 不算手機（iPadOS 的 Safari 本來就回報成桌機）
+  const isPhone = /Mobi|Android|iPhone|iPod/i.test(navigator.userAgent || '') && !/iPad/i.test(navigator.userAgent || '');
+  const cover = document.getElementById('cover');
+  const coverImg = document.getElementById('cover-img');
+  const coverNote = document.getElementById('cover-note');
+  const TRY_KEY = 'inkfield-phone-try-' + id;   // 上次點了之後整頁被系統重載（記憶體不夠）就會留著
+  const NOTE_READY = 'This plays the full painting live on your phone. It may take a moment to start.';
+  const NOTE_FAILED = 'This phone could not run the live painting. The image above is the finished work — open this page on an iPad or a computer to watch it being painted.';
+  let watch = null;
+
+  function storage(fn) { try { return fn(window.sessionStorage); } catch (e) { return null; } }
+
+  function showCover(meta, playerUrl) {
+    if (meta.thumbnail) { coverImg.src = meta.thumbnail; coverImg.alt = meta.title || 'Untitled'; }
+    else coverImg.style.display = 'none';
+    const crashed = storage(s => s.getItem(TRY_KEY));
+    storage(s => s.removeItem(TRY_KEY));
+    coverNote.textContent = crashed ? NOTE_FAILED : NOTE_READY;
+    player.style.display = 'none';
+    cover.classList.add('on');
+    cover.onclick = () => startOnPhone(playerUrl);
+    // 正常離開這一頁不算跑不動
+    window.addEventListener('pagehide', () => storage(s => s.removeItem(TRY_KEY)));
+  }
+
+  function backToCover() {
+    if (watch) { clearInterval(watch); watch = null; }
+    storage(s => s.removeItem(TRY_KEY));
+    player.src = 'about:blank';
+    player.style.display = 'none';
+    coverNote.textContent = NOTE_FAILED;
+    cover.classList.add('on');
+  }
+
+  function startOnPhone(playerUrl) {
+    storage(s => s.setItem(TRY_KEY, '1'));
+    cover.classList.remove('on');
+    player.style.display = '';
+    // _pix:1 — 手機用 1 倍像素密度（collector 預設是 2 倍，手機的顯示記憶體撐不住）
+    // _phone:1 — 告訴引擎這是觀眾自己點的，不要擋
+    player.src = playerUrl + '&_pix:1_phone:1';
+
+    // 盯著它：畫布沒出來、被舊版引擎擋下、或 WebGL 被系統收走，都回到封面
+    const started = Date.now();
+    let hooked = false;
+    if (watch) clearInterval(watch);
+    watch = setInterval(() => {
+      let doc = null;
+      try { doc = player.contentDocument; } catch (e) {}
+      if (!doc || !doc.body) return;
+      const cv = doc.getElementById('defaultCanvas0');
+      if (cv && !hooked) {
+        hooked = true;
+        cv.addEventListener('webglcontextlost', backToCover);
+      }
+      if (cv && Date.now() - started > 45000) { clearInterval(watch); watch = null; return; }   // 撐過 45 秒就不再盯
+      const blocked = !cv && /Please use a tablet or computer/.test(doc.body.textContent || '');
+      const never = !cv && Date.now() - started > 30000;
+      if (blocked || never) backToCover();
+    }, 500);
   }
 
   init();

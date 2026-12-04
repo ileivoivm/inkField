@@ -2824,7 +2824,7 @@ canvasBackgroundColor[2] = window._demoCanvasBgColor[2];
 }
 const _j725 = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
 const _j726 = /Mobi|Android|iPhone|iPod/i.test(navigator.userAgent || '') && !/iPad/i.test(navigator.userAgent || '');
-if (_j726 && window.APP_MODE === 'collector') {
+if (_j726 && window.APP_MODE === 'collector' && (window.location.search || '').indexOf('_phone:1') === -1) {
 document.body.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100vh;padding:24px;text-align:center;font-family:system-ui;background:#f5f5f5;">' +
 '<div><p style="font-size:48px;margin:0 0 16px;">🖥</p>' +
 '<p style="font-size:18px;font-weight:600;margin:0 0 8px;">Please use a tablet or computer</p>' +
