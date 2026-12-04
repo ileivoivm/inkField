@@ -2276,8 +2276,34 @@
       "biteCount": 0,
       "maskCount": 0,
       "tags": [],
-      "thumbnail": "./thumbs/73.png?v=1796371309",
+      "thumbnail": "./thumbs/73.png?v=1796372290",
       "jsonPath": "./recordings/73.json"
+    },
+    {
+      "id": "74",
+      "title": "untitled",
+      "author": "aluan",
+      "date": "2026-12-04",
+      "engineVersion": "dev",
+      "canvasSize": {
+        "width": 1000,
+        "height": 565
+      },
+      "strokeCount": 34,
+      "durationSec": 53,
+      "brushModesUsed": [
+        1,
+        4
+      ],
+      "brushColorModesUsed": [
+        0
+      ],
+      "flowCount": 0,
+      "biteCount": 0,
+      "maskCount": 0,
+      "tags": [],
+      "thumbnail": "./thumbs/74.png?v=1796372290",
+      "jsonPath": "./recordings/74.json"
     }
   ]
 }
