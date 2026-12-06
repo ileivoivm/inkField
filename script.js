@@ -5530,7 +5530,8 @@ document.getElementById('effect-control-panel'),
 document.getElementById('flow-effect-panel'),
 document.getElementById('mask-panel'),
 document.getElementById('zen-mode-btn'),
-document.getElementById('collect-panels-btn')
+document.getElementById('collect-panels-btn'),
+document.getElementById('gallery-link-btn')
 ];
 for (let panel of _j917) {
 if (!panel) continue;
@@ -10382,6 +10383,23 @@ _j156();
 if (!_j66()) {
 _j157();
 }
+createGalleryLinkButton();
+}
+function createGalleryLinkButton() {
+if (document.getElementById('gallery-link-btn')) return;
+if (window._renderMode) return;
+const a = document.createElement('a');
+a.id = 'gallery-link-btn';
+a.href = 'https://ileivoivm.github.io/inkField/gallery/index.html';
+a.target = '_blank';
+a.rel = 'noopener';
+a.title = 'Gallery — browse works made with inkField';
+a.setAttribute('aria-label', 'Open the inkField Gallery');
+a.innerHTML = '<span class="gallery-grid" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
+const before = ['zen-mode-btn', 'collect-panels-btn', 'ref-image-toggle-btn', 'panels-dock-btn']
+.filter((id) => document.getElementById(id)).length;
+a.style.left = (50 + 60 * before) + 'px';
+document.body.appendChild(a);
 }
 function _j156() {
 if (document.getElementById('collect-panels-btn')) return;

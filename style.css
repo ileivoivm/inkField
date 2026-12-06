@@ -988,6 +988,52 @@ body[data-mode="collector"] canvas {
 	background: rgba(255, 255, 255, 0.25);
 }
 
+/* Gallery 連結按鈕 — 左下角最後一顆（left 由 JS 依前面有幾顆按鈕決定） */
+#gallery-link-btn {
+	position: fixed;
+	bottom: 50px;
+	left: 170px;
+	width: 50px;
+	height: 50px;
+	box-sizing: border-box;
+	border-radius: 50%;
+	background: transparent;
+	border: 1px solid #000000;
+	cursor: pointer;
+	z-index: 10000;
+	transition: all 0.2s ease;
+	backdrop-filter: blur(10px);
+	-webkit-tap-highlight-color: transparent;
+	user-select: none;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	touch-action: auto;
+	text-decoration: none;
+	color: #000000;
+	padding: 0;
+}
+#gallery-link-btn .gallery-grid {
+	display: grid;
+	grid-template-columns: 8px 8px;
+	gap: 4px;
+}
+#gallery-link-btn .gallery-grid i {
+	display: block;
+	width: 8px;
+	height: 8px;
+	box-sizing: border-box;
+	border: 1.5px solid #000000;
+}
+#gallery-link-btn:hover {
+	background: rgba(255, 255, 255, 0.2);
+	transform: translateY(-1px);
+}
+#gallery-link-btn:active {
+	transform: translateY(0);
+	background: rgba(255, 255, 255, 0.25);
+}
+
 .control-btn.small-btn {
 	padding: 4px 8px;
 	font-size: 9px;
