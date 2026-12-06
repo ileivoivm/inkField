@@ -8,6 +8,7 @@ Maintainer-side helpers for processing Gallery submissions. **Not shipped to pro
 |---|---|
 | `snapshot.js` | Headless thumbnail generator — turns a recording JSON into a PNG without anyone having to open a browser and screenshot it. |
 | `package.json` | Pins puppeteer + bundled Chromium for `snapshot.js`. |
+| `build-space-habits.js` | Measures the stroke order of every work by the gallery's main author and writes `gallery/space-habits.json`, the baseline that `gallery/space.html` compares its ten works against. Run `node tools/build-space-habits.js` after adding a work. No dependencies. |
 
 ---
 

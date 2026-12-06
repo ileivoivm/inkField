@@ -4,14 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Space — InkField Gallery</title>
-<meta name="description" content="Ten inkField works by one hand, side by side: what each stroke framed, what was still open before it, and what was framed but never painted.">
+<meta name="description" content="Ten inkField works by one hand: where each stroke begins, how much of that is habit and how much answers the picture, and the space that was left blank.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
 <style>
   /* 版面想法：資料頁的 fig.3（每一筆佔的範圍）單看一件看不出什麼，要很多件並排才看得到「留白」是怎麼被決定的。
      這一頁每次從同一位作者的作品裡抽十件：上面是十件一起看（並排、比例條、疊在一起），下面每一件各自攤開，
-     可以一筆一筆往前走，看那一筆落下之前還剩哪裡是空的、它選了哪一塊。樣式接資料頁：單色，紅色只給「現在這一筆」。 */
+     可以一筆一筆往前走，看那一筆落下之前還剩哪裡是空的、它選了哪一塊。樣式接資料頁：單色，紅色只給「現在這一筆」。
+     最上面是「下筆順序」：一筆落在哪裡，一部分是手的習慣，一部分是回應畫面上已經有的東西。
+     習慣要跟同一位作者的全部作品比才看得出來（space-habits.json，tools/build-space-habits.js 產生），
+     所以十件裡抽三件同步一筆一筆播，底下墊著「別的作品同一筆都從哪裡開始」；再用固定的一張清單看這十件有哪些共同點。 */
   :root {
     --ground: #f6f6f4; --mark: #0a0a0a; --dim: #6f6f6c; --rule: #d4d4d0; --btn: #e9e9e6;
     --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -39,6 +42,7 @@
   .meta { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 14px 0 6px; color: var(--dim); }
   .meta b { font: 500 26px/1.15 var(--mono); color: var(--mark); margin-right: 4px; }
   .meta span { white-space: nowrap; }
+  .meta span:last-child { white-space: normal; }
   section { margin-top: 38px; }
   h2 { margin: 0 0 4px; font: 500 13px/1.4 var(--mono); }
   .cap { margin: 0 0 12px; color: var(--dim); font-size: 12px; max-width: 78em; white-space: pre-wrap; }
@@ -60,6 +64,44 @@
   .legend { display: inline-block; width: 22px; height: 10px; vertical-align: baseline; margin: 0 3px 0 10px; border: 1px solid var(--mark); }
   .legend.p { background: var(--mark); } .legend.e { background: color-mix(in srgb, var(--mark) 22%, var(--ground)); border-color: var(--rule); } .legend.o { background: var(--ground); border-color: var(--rule); }
   .legend.h { background: repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in srgb, var(--mark) 45%, var(--ground)) 3px 4px); border-color: var(--rule); }
+
+  /* 三件同步，一筆一筆 */
+  .stepbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 12px; }
+  .stepbar button { font: 500 12px var(--mono); min-height: 36px; }
+  .stepbar button[disabled] { opacity: 0.45; cursor: default; }
+  .stepbar output { flex: 1 1 14em; font-size: 12px; color: var(--dim); }
+  .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px clamp(8px, 2vw, 24px); align-items: start; }
+  .three svg { max-height: 64vh; width: auto; max-width: 100%; }
+  .three svg .zone rect { fill: currentColor; stroke: none; }
+  .three svg .done path { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; opacity: 0.6; }
+  .three svg .now { fill: none; stroke: var(--pen); stroke-linecap: round; stroke-linejoin: round; }
+  .three svg .at { fill: var(--pen); }
+  .three figcaption b { font-weight: 500; }
+  .three figcaption a { text-decoration: none; }
+  @media (max-width: 560px) { .three figcaption { font-size: 11px; } }
+  /* 前三筆的起點 */
+  .firsts { display: grid; grid-template-columns: repeat(3, minmax(0, 260px)); gap: 14px clamp(8px, 2vw, 24px); }
+  .firsts svg .all { fill: currentColor; opacity: 0.26; } .firsts svg .ten { fill: currentColor; }
+  .charts { display: grid; grid-template-columns: repeat(2, minmax(0, 470px)); gap: 22px 28px; }
+  @media (max-width: 700px) { .charts { grid-template-columns: minmax(0, 1fr); } }
+  .charts svg .bar { fill: currentColor; opacity: 0.78; }
+  .charts svg .ring { fill: var(--ground); stroke: currentColor; stroke-width: 1px; vector-effect: non-scaling-stroke; }
+  /* 筆刷尺寸的順序 */
+  .sizes { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 9px 14px; align-items: end; font-size: 12px; }
+  .sizes a { text-decoration: none; font-weight: 500; }
+  .sizes .strip { position: relative; height: 34px; border-bottom: 1px solid var(--rule); }
+  .sizes .strip svg { width: 100%; height: 100%; }
+  .sizes .strip svg rect { fill: currentColor; opacity: 0.5; }
+  .sizes .strip i { position: absolute; top: -5px; bottom: -5px; width: 0; border-left: 2px solid var(--mark); }
+  .sizes .num { color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  @media (max-width: 760px) { .sizes { grid-template-columns: max-content minmax(0, 1fr); } .sizes .num { grid-column: 1 / -1; margin-top: -5px; white-space: normal; } }
+  /* 十件共同的 */
+  .shared { display: grid; grid-template-columns: minmax(0, 34em) max-content max-content max-content max-content; gap: 10px 18px; align-items: center; font-size: 12px; }
+  .shared .t { font: 400 14px/1.45 var(--body); }
+  .shared .sq { display: inline-flex; gap: 3px; } .shared .sq i { width: 10px; height: 10px; border: 1px solid var(--mark); } .shared .sq i.y { background: var(--mark); }
+  .shared .v { white-space: nowrap; font-variant-numeric: tabular-nums; } .shared .dimv { color: var(--dim); }
+  .shared .ok { font-weight: 500; } .shared .no { color: var(--dim); }
+  @media (max-width: 760px) { .shared { grid-template-columns: max-content max-content max-content minmax(0, 1fr); gap: 4px 10px; font-size: 11px; } .shared .t { grid-column: 1 / -1; margin-top: 10px; } .shared .sq { gap: 2px; } .shared .sq i { width: 8px; height: 8px; } }
 
   /* 十件並排 */
   .ten { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 22px 20px; align-items: end; }
@@ -126,23 +168,61 @@
 </header>
 
 <main class="wrap">
-  <p class="lead">A stroke takes a piece of the canvas and leaves the rest. This page puts ten works by one hand side by side and looks only at that: the box each stroke occupies, what was still open just before it, and how much of what was boxed in was never painted. The ten are drawn at random each time, so no two visits compare the same set.</p>
+  <p class="lead">Where a stroke lands is partly the habit of the hand and partly an answer to what is already on the canvas. This page draws ten works by one hand at random and reads them for both. Three of the ten are played in step, one stroke at a time. The ten are then set against every work by the same hand, so that a habit can be told from a coincidence. Further down, each of the ten is opened on its own for the space it left blank.</p>
   <div class="meta" id="meta"></div>
 
   <section>
-    <h2>fig.1   ten works , bounds</h2>
+    <h2>fig.1   three works , in step</h2>
+    <p class="cap" id="cap-three">three of the ten , one stroke at a time , all three at once      shaded = where the other works by the same hand began that same stroke , darker = more of them      red = the stroke that just landed      line width = brush size</p>
+    <div class="stepbar">
+      <button type="button" id="s-next">▶  Stroke 01</button>
+      <button type="button" id="s-auto" aria-pressed="false">Play on</button>
+      <button type="button" id="s-reset">Start over</button>
+      <button type="button" id="s-three">Another three</button>
+      <output id="s-out"></output>
+    </div>
+    <div class="three" id="three"></div>
+  </section>
+
+  <section>
+    <h2>fig.2   where the first three strokes begin</h2>
+    <p class="cap" id="cap-firsts"></p>
+    <div class="firsts" id="firsts"></div>
+  </section>
+
+  <section>
+    <h2>fig.3   habit , then the picture</h2>
+    <p class="cap" id="cap-charts"></p>
+    <div class="charts"><figure id="fig-agree"></figure><figure id="fig-near"></figure></div>
+  </section>
+
+  <section>
+    <h2>fig.4   the size of the brush , in order</h2>
+    <p class="cap">one bar per stroke , first to last   height = brush size , eight steps from 0.1 to 10   heavy line = half of the ink is down by here      ink = brush size × length of the line</p>
+    <div class="sizes" id="sizes"></div>
+    <p class="cap" id="cap-sizes" style="margin-top:12px"></p>
+  </section>
+
+  <section>
+    <h2>fig.5   what the ten share</h2>
+    <p class="cap" id="cap-shared"></p>
+    <div class="shared" id="shared"></div>
+  </section>
+
+  <section>
+    <h2>fig.6   ten works , bounds</h2>
     <p class="cap">one box per stroke : [ min x , min y , max x , max y ] , brush width excluded <i class="legend h"></i>never inside any box      select a work to open it below</p>
     <div class="ten" id="ten"></div>
   </section>
 
   <section>
-    <h2>fig.2   how each canvas was divided</h2>
+    <h2>fig.7   how each canvas was divided</h2>
     <p class="cap" id="cap-bars"><i class="legend p" style="margin-left:0"></i>painted <i class="legend e"></i>boxed in , not painted <i class="legend o"></i>untouched      sorted by untouched , most first</p>
     <div class="bars" id="bars"></div>
   </section>
 
   <section>
-    <h2>fig.3   the ten together</h2>
+    <h2>fig.8   the ten together</h2>
     <p class="cap">every canvas stretched to the same square and laid on top of the others      darker = more of the ten      lightest = none of them</p>
     <div class="pair">
       <figure id="fig-boxed"></figure>
@@ -160,11 +240,13 @@
   </footer>
 </main>
 
+<script src="./js/space-measure.js"></script>
 <script>
 (function () {
   'use strict';
   var N_PICK = 10, GC = 120, STEP_MS = 420;             // 抽幾件；量面積用的格子寬度（格）；自動播放時一筆停多久
   var AUTHOR = /^aluan\b/i;                             // 只抽同一位作者：不同人的留白習慣不能放在一起比
+  var SM = window.SpaceMeasure, BASE = { works: [], pens: [], runs: [], jumps: [] };   // BASE = 同一位作者全部作品的下筆順序（基準）
   var IDX = null, SET = [], NOTES = {}, timer = 0;
   var $ = function (id) { return document.getElementById(id); };
   function f(n) { return Math.round(n * 100) / 100; }
@@ -174,22 +256,11 @@
   function say(t) { $('status').textContent = t; }
   function num(v) { return typeof v === 'number' && isFinite(v); }
 
-  // ── 讀錄製檔：只要每一筆的取樣點 ──
-  function parseStrokes(R) {
-    var strokes = [], cur = null;
-    (R.events || []).forEach(function (e) {
-      var m = e.m || e.type;
-      if (m === 'mp') { cur = { p: [] }; strokes.push(cur); }
-      else if (m === 'md' && cur && num(e.x) && num(e.y)) cur.p.push([e.x, e.y]);
-      else if (m === 'mr') cur = null;
-    });
-    return strokes.filter(function (s) { return s.p.length > 1; });
-  }
-
   // ── 量一件作品：每一筆的框、每一筆落下之前還剩多少、最後的分配 ──
   function measure(wk, R, img) {
-    var cs = R.canvasSize || {}, w = cs.width || 1000, h = cs.height || 565, GR = Math.max(1, Math.round(GC * h / w)), N = GC * GR;
-    var strokes = parseStrokes(R), cover = new Uint16Array(N), covered = 0;
+    var rec = SM.parse(R), w = rec.w, h = rec.h, GR = Math.max(1, Math.round(GC * h / w)), N = GC * GR;
+    var strokes = rec.strokes, cover = new Uint16Array(N), covered = 0;
+    wk.seq = SM.sequence(rec);                           // 下筆順序：起點、筆刷尺寸、離既有的墨多近
     wk.w = w; wk.h = h; wk.GR = GR; wk.strokes = strokes; wk.bg = Array.isArray(R.canvasBackgroundColor) ? R.canvasBackgroundColor : null;
     strokes.forEach(function (s, k) {
       var xs = s.p.map(function (q) { return q[0]; }), ys = s.p.map(function (q) { return q[1]; });
@@ -280,20 +351,22 @@
     $('meta').innerHTML = '<span><b>' + n + '</b>works</span><span>of ' + IDX.pool.length + ' by aluan</span><span>' + S.reduce(function (a, w) { return a + w.n; }, 0) + ' strokes</span>' +
       '<span>mean   painted ' + pc(mean('painted')) + ' %   boxed in , not painted ' + pc(mean('empty')) + ' %   untouched ' + pc(mean('open')) + ' %</span>';
 
-    // fig.1 十件並排
+    renderOrder();
+
+    // fig.6 十件並排
     $('ten').innerHTML = S.map(function (wk) {
       return '<a href="#w' + wk.id + '"><svg class="frame" viewBox="0 0 ' + wk.w + ' ' + wk.h + '" style="aspect-ratio:' + wk.w + '/' + wk.h + '" role="img" aria-label="Bounds of work ' + wk.id + '">' +
         hatchDefs('t' + wk.id, wk, wk.n) + boxesSvg(wk, 'hair') + '</svg><p><b>#' + wk.id + '</b>   ' + wk.n + ' strokes<span>untouched ' + pc(wk.open) + ' %   kept empty ' + pc(wk.empty) + ' %</span></p></a>';
     }).join('');
 
-    // fig.2 比例條
+    // fig.7 比例條
     $('bars').innerHTML = S.slice().sort(function (a, b) { return b.open - a.open; }).map(function (wk) {
       return '<a href="#w' + wk.id + '">#' + wk.id + '</a><div class="bar" role="img" aria-label="Work ' + wk.id + ': painted ' + pc(wk.painted) + ' percent, boxed in but not painted ' + pc(wk.empty) + ' percent, untouched ' + pc(wk.open) + ' percent">' +
         '<i class="p" style="width:' + f(wk.painted * 100) + '%"></i><i class="e" style="width:' + f(wk.empty * 100) + '%"></i></div>' +
         '<span class="num">' + pc(wk.painted) + ' / ' + pc(wk.empty) + ' / ' + pc(wk.open) + ' %</span>';
     }).join('');
 
-    // fig.3 十件疊在一起：每張畫布都拉成同一個正方形
+    // fig.8 十件疊在一起：每張畫布都拉成同一個正方形
     var TG = 48, boxed = new Uint8Array(TG * TG), painted = new Uint8Array(TG * TG);
     S.forEach(function (wk) {
       for (var r = 0; r < TG; r++) for (var c = 0; c < TG; c++) {
@@ -346,6 +419,171 @@
     say('');
   }
 
+
+  // ══ 下筆順序：十件一起看 ══
+  function median(a) { a = a.filter(function (v) { return v !== null && v !== undefined && isFinite(v); }).sort(function (x, y) { return x - y; }); return a.length ? (a.length % 2 ? a[(a.length - 1) / 2] : (a[a.length / 2 - 1] + a[a.length / 2]) / 2) : null; }
+  function UL(p) { var t = SM.third(p); return t[0] === 0 && t[1] === 0; }
+  // 固定的清單：抽籤之前就寫好，沒過的也照樣列出來。每一條只問量得到的事
+  var TRAITS = [
+    ['the first stroke begins in the upper-left ninth of the canvas', function (q) { return UL(q.starts[0]); }],
+    ['the first stroke begins in the left third', function (q) { return SM.third(q.starts[0])[0] === 0; }],
+    ['the first stroke begins in the top third', function (q) { return SM.third(q.starts[0])[1] === 0; }],
+    ['the first stroke runs to the right or downward', function (q) { return q.run === 0 || q.run === 1; }],
+    ['the first stroke uses the largest brush size of the work', function (q) { return q.firstTop === 1; }],
+    ['the second stroke begins below the first', function (q) { return q.jump === 1; }],
+    ['the second stroke begins nearer to the first than most of the canvas is', function (q) { return q.near[1] > 0.5; }],
+    ['the second stroke also begins in the upper-left ninth', function (q) { return !!q.starts[1] && UL(q.starts[1]); }],
+    ['half of the ink is down before the middle of the sequence', function (q) { return q.massPos < 0.5; }],
+    ['the brush gets smaller as the work goes on', function (q) { return q.rho !== null && q.rho < -0.2; }],
+    ['the stroke with the largest box comes in the first third of the sequence', function (q) { return q.bigPos < 1 / 3; }],
+    ['more than half of the strokes are smaller than the largest size used', function (q) { return q.nSmall / q.n > 0.5; }]
+  ];
+  function sizeStep(v) { var best = 0; SM.SIZES.forEach(function (z, i) { if (Math.abs(z - v) < Math.abs(SM.SIZES[best] - v)) best = i; }); return best; }
+
+  function renderOrder() {
+    var S = SET, n = S.length, B = BASE.works, nb = B.length, K = 20;
+    var seqs = S.map(function (w) { return w.seq; });
+
+    // fig.2 前三筆的起點：每張畫布都拉成同一個正方形
+    $('cap-firsts').textContent = 'every canvas stretched to the same square      large dot = one of these ' + n + (nb ? '   small dot = one of all ' + nb + ' works by the same hand' +
+      '      of every pen-down in all ' + nb + ' works , ' + pc(BASE.pens[0]) + ' % fall in the upper-left ninth' : '');
+    $('firsts').innerHTML = [0, 1, 2].map(function (k) {
+      var dots = '', a = 0, b = 0;
+      B.forEach(function (q) { if (q.starts.length > k) { dots += '<circle class="all" cx="' + f(q.starts[k][0] * 100) + '" cy="' + f(q.starts[k][1] * 100) + '" r="1.3"/>'; if (UL(q.starts[k])) b++; } });
+      seqs.forEach(function (q) { if (q.starts.length > k) { dots += '<circle class="ten" cx="' + f(q.starts[k][0] * 100) + '" cy="' + f(q.starts[k][1] * 100) + '" r="2.3"/>'; if (UL(q.starts[k])) a++; } });
+      return '<figure><svg class="frame" viewBox="0 0 100 100" role="img" aria-label="Where stroke ' + nn(k) + ' begins in each work"><path class="ln faint" d="M33.33 0V100M66.67 0V100M0 33.33H100M0 66.67H100"/>' + dots + '</svg>' +
+        '<figcaption>stroke ' + nn(k) + '<span>in the upper-left ninth</span><span>' + a + ' of ' + n + (nb ? '   ' + b + ' of ' + nb : '') + '</span></figcaption></figure>';
+    }).join('');
+
+    // fig.3 習慣，然後是畫面。左：兩件作品的第 k 筆從同一格開始的機率；右：第 k 筆的起點離既有的墨多近
+    var pool = []; B.forEach(function (q) { q.starts.slice(5).forEach(function (p) { pool.push(p); }); });
+    var ref = nb ? SM.agree(pool) : null, agAll = [], agTen = [], nrAll = [], nrTen = [], k;
+    for (k = 0; k < K; k++) {
+      agAll.push(nb ? SM.agree(B.filter(function (q) { return q.starts.length > k; }).map(function (q) { return q.starts[k]; })) : null);
+      agTen.push(SM.agree(seqs.filter(function (q) { return q.starts.length > k; }).map(function (q) { return q.starts[k]; })));
+      nrAll.push(k && nb ? median(B.map(function (q) { return q.near[k]; })) : null);
+      nrTen.push(k ? median(seqs.map(function (q) { return q.near[k]; })) : null);
+    }
+    var chart = function (all, ten, line, label) {
+      var W = 440, H = 150, L = 30, Bt = 18, top = Math.max.apply(null, all.concat(ten, [line]).filter(function (v) { return v !== null; })) * 1.12 || 1, bw = (W - L) / K, o = '';
+      var y = function (v) { return (H - Bt) - v / top * (H - Bt - 6); };
+      for (var i = 0; i < K; i++) {
+        if (all[i] !== null) o += '<rect class="bar" x="' + f(L + i * bw + 2) + '" y="' + f(y(all[i])) + '" width="' + f(bw - 4) + '" height="' + f(H - Bt - y(all[i])) + '"><title>stroke ' + nn(i) + ' : ' + pc(all[i]) + ' %</title></rect>';
+        if (ten[i] !== null) o += '<circle class="ring" cx="' + f(L + i * bw + bw / 2) + '" cy="' + f(y(ten[i])) + '" r="3"><title>these ten , stroke ' + nn(i) + ' : ' + pc(ten[i]) + ' %</title></circle>';
+        if (i === 0 || (i + 1) % 5 === 0) o += '<text x="' + f(L + i * bw + bw / 2) + '" y="' + (H - 5) + '" font-size="9" text-anchor="middle" opacity="0.7">' + nn(i) + '</text>';
+      }
+      if (line !== null) o += '<path class="ln hair" stroke-dasharray="3 3" d="M' + L + ' ' + f(y(line)) + 'H' + W + '"/>';
+      o += '<path class="ln hair" d="M' + L + ' ' + (H - Bt) + 'H' + W + '"/><text x="' + (L - 5) + '" y="' + (H - Bt) + '" font-size="9" text-anchor="end" opacity="0.7">0</text><text x="' + (L - 5) + '" y="' + f(y(top / 1.12) + 3) + '" font-size="9" text-anchor="end" opacity="0.7">' + Math.round(top / 1.12 * 100) + '</text>';
+      return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + label + '">' + o + '</svg>';
+    };
+    $('cap-charts').textContent = 'by stroke , 01 to ' + K + (nb ? '      bar = all ' + nb + ' works' : '') + '   ring = these ' + n + ' , a small sample , so it jumps';
+    $('fig-agree').innerHTML = chart(agAll, agTen, ref, 'How often two works begin the same stroke in the same part of the canvas') +
+      '<figcaption>habit   two works begin the same stroke in the same cell , of 36 , %<span>' + (nb ? 'stroke 01 : ' + pc(agAll[0]) + ' %   stroke 02 : ' + pc(agAll[1]) + ' %   stroke 03 : ' + pc(agAll[2]) + ' %      dashed = strokes 06 to 24 taken together : ' + pc(ref) + ' %' : 'baseline not loaded') + '</span></figcaption>';
+    $('fig-near').innerHTML = chart(nrAll, nrTen, 0.5, 'How near each stroke begins to the marks already on the canvas') +
+      '<figcaption>the picture   share of the canvas that lies farther from the earlier marks than where the stroke begins , median , %<span>' + (nb ? 'stroke 02 : ' + pc(nrAll[1]) + ' %   stroke 10 : ' + pc(nrAll[9]) + ' %   stroke 20 : ' + pc(nrAll[19]) + ' %' : 'baseline not loaded') + '      dashed = a random point : 50 %   100 % = on the marks</span></figcaption>';
+
+    // fig.4 筆刷尺寸的順序
+    $('sizes').innerHTML = S.map(function (wk) {
+      var q = wk.seq, bars = '';
+      q.sizes.forEach(function (v, i) { var st = sizeStep(v) + 1; bars += '<rect x="' + f(i + 0.1) + '" y="' + (8 - st) + '" width="0.8" height="' + st + '"/>'; });
+      return '<a href="#w' + wk.id + '">#' + wk.id + '</a><div class="strip" role="img" aria-label="Brush size of each stroke of work ' + wk.id + ', in order"><svg viewBox="0 0 ' + q.n + ' 8" preserveAspectRatio="none">' + bars + '</svg><i style="left:' + f((q.massK + 0.5) / q.n * 100) + '%"></i></div>' +
+        '<span class="num">largest ' + q.top + ' × ' + q.nTop + '   smaller ' + q.nSmall + ' of ' + q.n + '   half the ink by ' + nn(q.massK) + '</span>';
+    }).join('');
+    var line = function (label, list) {
+      return label + '      half the ink by ' + pc(median(list.map(function (q) { return q.massPos; }))) + ' % of the way through   largest size : ' + f(median(list.map(function (q) { return q.nTop; }))) +
+        ' strokes   smaller : ' + f(median(list.map(function (q) { return q.nSmall; }))) + ' strokes , ' + pc(median(list.map(function (q) { return q.nSmall / q.n; }))) + ' % of the work';
+    };
+    $('cap-sizes').textContent = line('median of these ' + n, seqs) + (nb ? '\n' + line('median of all ' + nb + '   ', B) : '');
+
+    // fig.5 這十件共同的
+    var need = Math.ceil(n * 0.8);
+    $('cap-shared').textContent = 'a fixed list , written before the draw      ■ holds in that work   □ does not , in the order ' + S.map(function (w) { return '#' + w.id; }).join(' ') +
+      '      shared = holds in at least ' + need + ' of ' + n + '      the lines that fail stay in';
+    $('shared').innerHTML = TRAITS.map(function (t) {
+      var hit = seqs.map(function (q) { return !!t[1](q); }), a = hit.filter(Boolean).length, b = B.filter(function (q) { return !!t[1](q); }).length;
+      return '<span class="t">' + t[0] + '</span><span class="sq" role="img" aria-label="' + a + ' of ' + n + '">' + hit.map(function (y, i) { return '<i' + (y ? ' class="y"' : '') + ' title="#' + S[i].id + '"></i>'; }).join('') + '</span>' +
+        '<span class="v">' + a + ' of ' + n + '</span><span class="v dimv">' + (nb ? b + ' of ' + nb : '') + '</span><span class="' + (a >= need ? 'ok' : 'no') + '">' + (a >= need ? 'shared' : 'not shared') + '</span>';
+    }).join('');
+
+    stepSet(null);
+  }
+
+  // ══ fig.1 三件同步，一筆一筆 ══
+  // 按一下：三件同時畫第 k 筆，畫完停住。停住的時候底下墊的是「別的作品的第 k 筆都從哪裡開始」，可以看這一筆是不是落在老地方
+  var STEP = { set: [], k: 0, raf: 0, wait: 0, busy: false, auto: false };
+  var STILL = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function strokeD(s, upto) { var d = ''; for (var i = 0; i < upto; i++) d += (i ? 'L' : 'M') + f(s.p[i][0]) + ' ' + f(s.p[i][1]); return d; }
+  function lineW(wk, s) { return f(Math.max(wk.w, wk.h) / 1000 * (1.6 + sizeStep(s.size) * 1.5)); }
+  function stepHalt() { cancelAnimationFrame(STEP.raf); clearTimeout(STEP.wait); STEP.busy = false; }
+  function stepSet(three) {                              // three = 指定哪三件；null = 從十件裡再抽三件
+    stepHalt(); STEP.auto = false;
+    if (!three) { var pool = SET.slice(); three = []; while (three.length < 3 && pool.length) three.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]); three.sort(function (a, b) { return a.id - b.id; }); }
+    STEP.set = three; STEP.k = 0;
+    $('three').innerHTML = three.map(function (wk) {
+      var z = '', cw = wk.w / SM.G, ch = wk.h / SM.G;
+      for (var i = 0; i < SM.G * SM.G; i++) z += '<rect x="' + f((i % SM.G) * cw) + '" y="' + f(Math.floor(i / SM.G) * ch) + '" width="' + f(cw) + '" height="' + f(ch) + '" opacity="0"/>';
+      return '<figure data-id="' + wk.id + '"><svg class="frame" viewBox="0 0 ' + wk.w + ' ' + wk.h + '" style="aspect-ratio:' + wk.w + '/' + wk.h + '" role="img" aria-label="Work ' + wk.id + ', drawn one stroke at a time">' +
+        '<g class="zone">' + z + '</g><g class="done"></g><path class="now" d=""/><circle class="at" r="' + f(Math.max(wk.w, wk.h) / 110) + '" style="display:none"/></svg><figcaption></figcaption></figure>';
+    }).join('');
+    stepField(0); stepText();
+  }
+  function stepField(k) {                                // 墊在底下的那一層：別的作品第 k 筆的起點，一格一格數
+    STEP.set.forEach(function (wk) {
+      var fig = $('three').querySelector('figure[data-id="' + wk.id + '"]'), rs = fig.querySelectorAll('.zone rect'), c = k < wk.n && k < SM.KEEP ? SM.cells(BASE.works, k, wk.id) : null;
+      wk.field = c;
+      for (var i = 0; i < rs.length; i++) rs[i].setAttribute('opacity', c && c.n ? f(Math.min(0.5, c.counts[i] / c.n * 1.6)) : 0);
+    });
+  }
+  function stepText() {
+    var k = STEP.k, max = Math.max.apply(null, STEP.set.map(function (w) { return w.n; })), done = k >= max;
+    STEP.set.forEach(function (wk) {
+      var cap = $('three').querySelector('figure[data-id="' + wk.id + '"] figcaption'), head = '<b><a href="#w' + wk.id + '">#' + wk.id + '</a></b>   ', j = k - 1, t;
+      if (!k) t = head + wk.n + ' strokes<span>before stroke 01</span>';
+      else if (j >= wk.n) t = head + 'finished at ' + nn(wk.n - 1);
+      else {
+        var st = wk.seq.starts[j], c = wk.field, near = wk.seq.near[j];
+        t = head + 'stroke ' + nn(j) + ' of ' + wk.n + '<span>' + (c && c.n && st ? c.counts[SM.cellOf(st)] + ' of ' + c.n + ' other works began stroke ' + nn(j) + ' in this cell' : '') +
+          (near !== null && near !== undefined ? (c && c.n && st ? '\n' : '') + 'nearer to the marks than ' + pc(near) + ' % of the canvas' : '') + '</span>';
+      }
+      cap.innerHTML = t;
+    });
+    var nx = $('s-next'); nx.disabled = done || STEP.busy; nx.textContent = done ? 'The three are finished' : '▶  Stroke ' + nn(k);
+    var au = $('s-auto'); au.disabled = done; au.setAttribute('aria-pressed', STEP.auto ? 'true' : 'false'); au.textContent = STEP.auto ? '❚❚  Pause' : 'Play on';
+    $('s-out').textContent = done ? '' : STEP.busy ? '' : (k ? 'paused after stroke ' + nn(k - 1) : 'the shading shows where the other works began their first stroke');
+  }
+  function stepNext() {
+    var k = STEP.k, live = STEP.set.filter(function (w) { return k < w.n; }); if (STEP.busy || !live.length) return;
+    STEP.set.forEach(function (wk) {                      // 上一筆從紅色收進已經畫好的那一層
+      var fig = $('three').querySelector('figure[data-id="' + wk.id + '"]'), now = fig.querySelector('.now');
+      if (k > 0 && k - 1 < wk.n) { var s = wk.strokes[k - 1], p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', strokeD(s, s.p.length)); p.setAttribute('stroke-width', lineW(wk, s)); fig.querySelector('.done').appendChild(p); }
+      now.setAttribute('d', ''); fig.querySelector('.at').style.display = 'none';
+    });
+    stepField(k); STEP.busy = true; stepText();
+    var run = live.map(function (wk) {
+      var fig = $('three').querySelector('figure[data-id="' + wk.id + '"]'), s = wk.strokes[k], rec = s.p[s.p.length - 1][2] - s.p[0][2], at = fig.querySelector('.at'), now = fig.querySelector('.now');
+      at.setAttribute('cx', f(s.p[0][0])); at.setAttribute('cy', f(s.p[0][1])); at.style.display = ''; now.setAttribute('stroke-width', lineW(wk, s));
+      return { s: s, now: now, rec: rec, dur: Math.max(260, Math.min(2000, rec || 600)), i: 1 };   // 照錄下來的速度畫，太長的壓到兩秒
+    });
+    var t0 = performance.now();
+    var frame = function (t) {
+      var all = true;
+      run.forEach(function (r) {
+        var fr = STILL ? 1 : Math.min(1, (t - t0) / r.dur), n = r.s.p.length;
+        if (r.rec > 0) { var cut = r.s.p[0][2] + fr * r.rec; while (r.i < n && r.s.p[r.i][2] <= cut) r.i++; } else r.i = Math.max(1, Math.round(fr * n));
+        if (fr >= 1) r.i = n; else all = false;
+        r.now.setAttribute('d', strokeD(r.s, r.i));
+      });
+      if (!all) { STEP.raf = requestAnimationFrame(frame); return; }
+      STEP.busy = false; STEP.k = k + 1; stepText();
+      if (STEP.auto) { if (STEP.set.some(function (w) { return STEP.k < w.n; })) STEP.wait = setTimeout(stepNext, 1100); else { STEP.auto = false; stepText(); } }
+    };
+    STEP.raf = requestAnimationFrame(frame);
+  }
+  $('s-next').onclick = function () { STEP.auto = false; clearTimeout(STEP.wait); stepNext(); stepText(); };
+  $('s-auto').onclick = function () { STEP.auto = !STEP.auto; clearTimeout(STEP.wait); if (STEP.auto && !STEP.busy) stepNext(); stepText(); };
+  $('s-reset').onclick = function () { if (STEP.set.length) stepSet(STEP.set); };
+  $('s-three').onclick = function () { if (SET.length) stepSet(null); };
+
   // ── 一筆一筆走：k = 1…n 是「第 k 筆落下之前」，n + 1 是畫完 ──
   function setStep(wk, k) {
     var el = $('w' + wk.id); if (!el) return; k = Math.max(1, Math.min(wk.n + 1, k)); wk.k = k;
@@ -388,7 +626,7 @@
     return out.sort(function (a, b) { return a.id - b.id; });
   }
   function load(items) {
-    stop(); say('Loading ' + items.length + ' works …');
+    stop(); stepHalt(); say('Loading ' + items.length + ' works …');
     history.replaceState(null, '', location.pathname + '?ids=' + items.map(function (i) { return i.id; }).join(','));   // 這一組的網址可以留著、可以傳給別人
     return Promise.all(items.map(function (it) {
       var wk = { id: it.id, title: it.title || '', art: it.thumbnail || '' };
@@ -407,8 +645,10 @@
   say('Loading …');
   Promise.all([
     fetch('./recordings/index.json', { cache: 'no-store' }).then(function (r) { return r.json(); }),
-    fetch('./space-notes.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; })   // 作者自己的話：有寫的那幾件才會出現
+    fetch('./space-notes.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }),   // 作者自己的話：有寫的那幾件才會出現
+    fetch('./space-habits.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })   // 全部作品的基準；沒有的話十件照樣看，只是少了對照
   ]).then(function (res) {
+    if (res[2] && Array.isArray(res[2].works)) BASE = res[2];
     var items = (res[0].items || []).filter(function (i) { return AUTHOR.test((i.author || '').trim()); });
     IDX = { pool: items }; NOTES = res[1] || {};
     var want = (new URLSearchParams(location.search).get('ids') || '').split(',').filter(Boolean);
