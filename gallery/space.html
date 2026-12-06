@@ -58,7 +58,6 @@
   svg .faint { stroke-width: 0.6px; opacity: 0.3; }
   svg .dot { fill: currentColor; stroke: none; }
   svg .cur { stroke: var(--pen); stroke-width: 2px; }
-  svg .curpath { fill: none; stroke: var(--pen); stroke-width: 1.4px; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
   svg .hatch { stroke: currentColor; stroke-width: 1; opacity: 0.42; }
   svg text { fill: currentColor; font-family: var(--mono); font-weight: 300; }
   .legend { display: inline-block; width: 22px; height: 10px; vertical-align: baseline; margin: 0 3px 0 10px; border: 1px solid var(--mark); }
@@ -71,7 +70,9 @@
   .stepbar button[disabled] { opacity: 0.45; cursor: default; }
   .stepbar output { flex: 1 1 14em; font-size: 12px; color: var(--dim); }
   .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px clamp(8px, 2vw, 24px); align-items: start; }
-  .three svg { max-height: 64vh; width: auto; max-width: 100%; }
+  .three svg { max-height: 36vh; width: auto; max-width: 100%; }
+  .three figure.blank { margin-top: 4px; }
+  .stepbar input[type=range] { flex: 1 1 200px; min-width: 150px; max-width: 420px; accent-color: var(--mark); height: 28px; }
   .three svg .zone rect { fill: currentColor; stroke: none; }
   .three svg .done path { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; opacity: 0.6; }
   .three svg .now { fill: none; stroke: var(--pen); stroke-linecap: round; stroke-linejoin: round; }
@@ -108,6 +109,8 @@
   @media (max-width: 900px) { .ten { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   @media (max-width: 560px) { .ten { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .ten a { text-decoration: none; display: block; }
+  .ten a.in svg { outline: 2px solid var(--mark); outline-offset: 2px; }
+  .ten a.in p b::after { content: "   in step"; font-weight: 300; }
   .ten svg { max-height: 240px; width: auto; max-width: 100%; margin: 0 auto 0 0; }
   .ten p { margin: 6px 0 0; font-size: 12px; }
   .ten p b { font-weight: 500; }
@@ -130,17 +133,10 @@
   .work .head b { font: 500 22px/1.15 var(--mono); color: var(--mark); }
   .work .head span { white-space: nowrap; }
   .work .head span.t { white-space: normal; overflow-wrap: anywhere; }
-  .figs { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 22px 26px; align-items: start; }
-  .figs .side { display: grid; gap: 22px; }
-  @media (max-width: 860px) { .figs { grid-template-columns: minmax(0, 1fr); } .figs .side { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } }
+  .figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 26px; align-items: start; max-width: 980px; }
   img.frame { display: block; width: 100%; height: auto; border: 1px solid var(--rule); object-fit: cover; }
   img.tog { aspect-ratio: 1; image-rendering: pixelated; }
   body.black img.tog { filter: invert(1); border-color: #d1d1cf; }
-  .step { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 12px 0 2px; }
-  .step button { min-height: 34px; padding: 4px 12px; font: 500 12px var(--mono); min-width: 84px; }
-  .step input[type=range] { flex: 1 1 220px; min-width: 160px; accent-color: var(--mark); height: 28px; }
-  .step output { flex: 1 1 100%; font-size: 12px; white-space: pre-wrap; min-height: 2.9em; }
-  .step output b { font-weight: 500; color: var(--pen); }
   .scrollx { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 6px; }
   .seq svg rect.b { cursor: pointer; }
   .seq svg .new { fill: currentColor; } .seq svg .old { fill: none; stroke: currentColor; stroke-width: 0.7px; vector-effect: non-scaling-stroke; }
@@ -168,17 +164,20 @@
 </header>
 
 <main class="wrap">
-  <p class="lead">Where a stroke lands is partly the habit of the hand and partly an answer to what is already on the canvas. This page draws ten works by one hand at random and reads them for both. Three of the ten are played in step, one stroke at a time. The ten are then set against every work by the same hand, so that a habit can be told from a coincidence. Further down, each of the ten is opened on its own for the space it left blank.</p>
+  <p class="lead">Where a stroke lands is partly the habit of the hand and partly an answer to what is already on the canvas. This page draws ten works by one hand at random and reads them for both. Three of the ten are played in step, one stroke at a time. The ten are then set against every work by the same hand, so that a habit can be told from a coincidence. Under each of the three is the same moment seen as space: what was still blank when the stroke came down.</p>
   <div class="meta" id="meta"></div>
 
   <section>
     <h2>fig.1   three works , in step</h2>
-    <p class="cap" id="cap-three">three of the ten , one stroke at a time , all three at once      shaded = where the other works by the same hand began that same stroke , darker = more of them      red = the stroke that just landed      line width = brush size</p>
+    <p class="cap" id="cap-three">three of the ten , one stroke at a time , all three at once
+upper row   shaded = where the other works by the same hand began that same stroke , darker = more of them   red = the stroke that just landed   line width = brush size
+lower row <i class="legend h"></i>still outside every stroke's box   thin boxes = strokes so far   red box = the stroke that just landed</p>
     <div class="stepbar">
       <button type="button" id="s-next">▶  Stroke 01</button>
       <button type="button" id="s-auto" aria-pressed="false">Play on</button>
       <button type="button" id="s-reset">Start over</button>
       <button type="button" id="s-three">Another three</button>
+      <input type="range" id="s-range" min="0" max="1" value="0" step="1" aria-label="Stroke , all three works">
       <output id="s-out"></output>
     </div>
     <div class="three" id="three"></div>
@@ -211,7 +210,7 @@
 
   <section>
     <h2>fig.6   ten works , bounds</h2>
-    <p class="cap">one box per stroke : [ min x , min y , max x , max y ] , brush width excluded <i class="legend h"></i>never inside any box      select a work to open it below</p>
+    <p class="cap">one box per stroke : [ min x , min y , max x , max y ] , brush width excluded <i class="legend h"></i>never inside any box      select a work to put it among the three in step</p>
     <div class="ten" id="ten"></div>
   </section>
 
@@ -230,6 +229,10 @@
     </div>
   </section>
 
+  <section>
+    <h2>the three , one by one</h2>
+    <p class="cap">the works in step in fig.1      the bars follow the same stroke      select another work in fig.6 to open it here</p>
+  </section>
   <div id="works"></div>
 
   <p class="more">Each work can also be read stroke by stroke on its own data page, linked from its number above. The measures on this page grew out of an earlier study of composition and intention in a recording.
@@ -247,7 +250,7 @@
   var N_PICK = 10, GC = 120, STEP_MS = 420;             // 抽幾件；量面積用的格子寬度（格）；自動播放時一筆停多久
   var AUTHOR = /^aluan\b/i;                             // 只抽同一位作者：不同人的留白習慣不能放在一起比
   var SM = window.SpaceMeasure, BASE = { works: [], pens: [], runs: [], jumps: [] };   // BASE = 同一位作者全部作品的下筆順序（基準）
-  var IDX = null, SET = [], NOTES = {}, timer = 0;
+  var IDX = null, SET = [], NOTES = {};
   var $ = function (id) { return document.getElementById(id); };
   function f(n) { return Math.round(n * 100) / 100; }
   function nn(i) { return (i < 9 ? '0' : '') + (i + 1); }
@@ -384,11 +387,16 @@
     $('fig-boxed').innerHTML = tb.svg + '<figcaption>boxed in   by n of ' + n + '<span>by all ' + n + ' : ' + pc(tb.all) + ' %   by none : ' + pc(tb.none) + ' % of the square</span></figcaption>';
     $('fig-painted').innerHTML = tp.svg + '<figcaption>painted   by n of ' + n + '<span>by all ' + n + ' : ' + pc(tp.all) + ' %   by none : ' + pc(tp.none) + ' % of the square</span></figcaption>';
 
-    // 每一件
-    $('works').innerHTML = S.map(function (wk) {
-      var id = wk.id, cap = 'max-width:calc(78vh * ' + wk.w + ' / ' + wk.h + ')', U = wk.w / 1000;
-      var main = '<svg class="frame" style="' + cap + '" viewBox="0 0 ' + wk.w + ' ' + wk.h + '" role="img" aria-label="Work ' + id + ': boxes so far, open space hatched, current stroke in red">' +
-        hatchDefs('w' + id, wk, wk.n) + '<g class="bx">' + boxesSvg(wk, 'hair') + '</g><rect class="ln cur" style="display:none"/><path class="curpath" d=""/></svg>';
+    var w3 = (WANT3 || []).map(byId).filter(Boolean); WANT3 = null;
+    stepSet(w3.length === 3 ? w3 : null);
+    say('');
+  }
+
+
+  // ── 攤開的作品：只攤開正在同步播的那三件 ──
+  function worksHtml(list) {
+    return list.map(function (wk) {
+      var id = wk.id, cap = 'max-width:calc(62vh * ' + wk.w + ' / ' + wk.h + ')';
       var gap = '<svg class="frame" style="' + cap + '" viewBox="0 0 ' + wk.w + ' ' + wk.h + '" role="img" aria-label="Work ' + id + ': painted, boxed in but not painted, untouched" shape-rendering="crispEdges">' +
         '<path class="dot" opacity="0.22" d="' + cellsPath(wk, function (i) { return wk.cover[i] && !wk.ink[i]; }) + '"/><path class="dot" d="' + cellsPath(wk, function (i) { return wk.ink[i]; }) + '"/></svg>';
       // 順序條：一筆一根。高度 = 這一筆的框佔畫布多少；實心 = 當時還是空的部分，空心 = 已經被框過的部分。細線 = 累計框住多少
@@ -404,21 +412,15 @@
       return '<article class="work" id="w' + id + '" data-id="' + id + '">' +
         '<div class="head"><span class="t"><b>#' + id + '</b></span><span class="t">' + esc(wk.title || 'untitled') + '</span><span>' + wk.n + ' strokes</span><span>' + wk.w + ' × ' + wk.h + ' px</span>' +
           '<span><a href="./data.html?id=' + encodeURIComponent(id) + '">data →</a></span><span><a href="./view.html?id=' + encodeURIComponent(id) + '">view →</a></span></div>' +
-        '<div class="figs"><figure>' + main +
-          '<div class="step"><button type="button" class="play" aria-pressed="false">▶  Play</button><input type="range" min="1" max="' + (wk.n + 1) + '" value="' + (wk.n + 1) + '" step="1" aria-label="Stroke of work ' + id + '"><output></output></div>' +
-          '<figcaption>fig.a   before each stroke<span><i class="legend h" style="margin-left:0"></i>still outside every box      thin boxes = strokes so far      red = the stroke about to land</span></figcaption></figure>' +
-          '<div class="side"><figure>' + (wk.art ? '<img class="frame" alt="The finished work ' + id + '" src="' + esc(wk.art) + '" style="aspect-ratio:' + wk.w + '/' + wk.h + ';' + cap + '">' : '') + '<figcaption>fig.b   render</figcaption></figure>' +
-          '<figure>' + gap + '<figcaption>fig.c   what the boxes held<span>' + (wk.hasArt ? 'painted ' + pc(wk.painted) + ' %   boxed in , not painted ' + pc(wk.empty) + ' %   untouched ' + pc(wk.open) + ' %<br>' + pc(wk.boxedEmpty) + ' % of the boxed-in area is empty' : 'render not loaded') + '</span></figcaption></figure></div></div>' +
-        '<section style="margin-top:22px"><h2>fig.d   stroke by stroke</h2><p class="cap">one bar per stroke   height = size of its box , tallest = ' + pc(top) + ' % of the canvas   solid = ground that was still open   outline = ground already boxed   line = boxed in so far , top = 100 %</p>' +
+        '<div class="figs"><figure>' + (wk.art ? '<img class="frame" alt="The finished work ' + id + '" src="' + esc(wk.art) + '" style="aspect-ratio:' + wk.w + '/' + wk.h + ';' + cap + '">' : '') + '<figcaption>fig.a   render</figcaption></figure>' +
+          '<figure>' + gap + '<figcaption>fig.b   what the boxes held<span>' + (wk.hasArt ? 'painted ' + pc(wk.painted) + ' %   boxed in , not painted ' + pc(wk.empty) + ' %   untouched ' + pc(wk.open) + ' %<br>' + pc(wk.boxedEmpty) + ' % of the boxed-in area is empty' : 'render not loaded') + '</span></figcaption></figure></div>' +
+        '<section style="margin-top:22px"><h2>fig.c   stroke by stroke</h2><p class="cap">select a bar to bring all three to that stroke      one bar per stroke   height = size of its box , tallest = ' + pc(top) + ' % of the canvas   solid = ground that was still open   outline = ground already boxed   line = boxed in so far , top = 100 %</p>' +
           '<div class="scrollx seq" tabindex="0" aria-label="Strokes of work ' + id + ' in order, scrolls sideways"><svg viewBox="0 0 ' + SW + ' ' + (SH + 16) + '" style="min-width:' + SW + 'px;max-width:' + SW + 'px" role="img" aria-label="Each stroke of work ' + id + ': how much open ground it took">' + seq + '<path class="ln hair" d="' + line + '"/></svg></div></section>' +
         '<p class="read"><small>READING   from the numbers</small>' + esc(reading(wk)) + '</p>' +
         (note ? '<p class="read artist"><small>THE ARTIST</small>' + esc(note) + '</p>' : '') +
         '</article>';
     }).join('');
-    S.forEach(function (wk) { setStep(wk, wk.n + 1); });
-    say('');
   }
-
 
   // ══ 下筆順序：十件一起看 ══
   function median(a) { a = a.filter(function (v) { return v !== null && v !== undefined && isFinite(v); }).sort(function (x, y) { return x - y; }); return a.length ? (a.length % 2 ? a[(a.length - 1) / 2] : (a[a.length / 2 - 1] + a[a.length / 2]) / 2) : null; }
@@ -505,39 +507,67 @@
         '<span class="v">' + a + ' of ' + n + '</span><span class="v dimv">' + (nb ? b + ' of ' + nb : '') + '</span><span class="' + (a >= need ? 'ok' : 'no') + '">' + (a >= need ? 'shared' : 'not shared') + '</span>';
     }).join('');
 
-    stepSet(null);
   }
 
   // ══ fig.1 三件同步，一筆一筆 ══
-  // 按一下：三件同時畫第 k 筆，畫完停住。停住的時候底下墊的是「別的作品的第 k 筆都從哪裡開始」，可以看這一筆是不是落在老地方
-  var STEP = { set: [], k: 0, raf: 0, wait: 0, busy: false, auto: false };
+  // 整頁只有一個時鐘：STEP.k = 已經落下幾筆。
+  // 上排是筆跡，底下墊著「別的作品的同一筆都從哪裡開始」（習慣）；下排是同一刻的留白：還沒被任何一筆框住的地方（畫面）。
+  // 下面攤開的三件、fig.6 十個小圖上的標記，都跟著這三件走。
+  var STEP = { set: [], age: [], k: 0, raf: 0, wait: 0, busy: false, auto: false }, WANT3 = null;
   var STILL = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function strokeD(s, upto) { var d = ''; for (var i = 0; i < upto; i++) d += (i ? 'L' : 'M') + f(s.p[i][0]) + ' ' + f(s.p[i][1]); return d; }
+  function fullD(s) { return s.d || (s.d = strokeD(s, s.p.length)); }
   function lineW(wk, s) { return f(Math.max(wk.w, wk.h) / 1000 * (1.6 + sizeStep(s.size) * 1.5)); }
+  function fig(wk, row) { return $('three').querySelector('figure.' + row + '[data-id="' + wk.id + '"]'); }
+  function stepMax() { return STEP.set.length ? Math.max.apply(null, STEP.set.map(function (w) { return w.n; })) : 0; }
   function stepHalt() { cancelAnimationFrame(STEP.raf); clearTimeout(STEP.wait); STEP.busy = false; }
   function stepSet(three) {                              // three = 指定哪三件；null = 從十件裡再抽三件
     stepHalt(); STEP.auto = false;
-    if (!three) { var pool = SET.slice(); three = []; while (three.length < 3 && pool.length) three.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]); three.sort(function (a, b) { return a.id - b.id; }); }
-    STEP.set = three; STEP.k = 0;
-    $('three').innerHTML = three.map(function (wk) {
+    if (!three || !three.length) { var pool = SET.slice(); three = []; while (three.length < 3 && pool.length) three.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]); }
+    three = three.slice().sort(function (a, b) { return a.id - b.id; });
+    STEP.set = three; STEP.age = three.map(function (w) { return w.id; }); STEP.k = 0;
+    $('three').innerHTML = three.map(function (wk, c) {
       var z = '', cw = wk.w / SM.G, ch = wk.h / SM.G;
       for (var i = 0; i < SM.G * SM.G; i++) z += '<rect x="' + f((i % SM.G) * cw) + '" y="' + f(Math.floor(i / SM.G) * ch) + '" width="' + f(cw) + '" height="' + f(ch) + '" opacity="0"/>';
-      return '<figure data-id="' + wk.id + '"><svg class="frame" viewBox="0 0 ' + wk.w + ' ' + wk.h + '" style="aspect-ratio:' + wk.w + '/' + wk.h + '" role="img" aria-label="Work ' + wk.id + ', drawn one stroke at a time">' +
+      return '<figure class="play" data-id="' + wk.id + '" style="grid-column:' + (c + 1) + ';grid-row:1"><svg class="frame" viewBox="0 0 ' + wk.w + ' ' + wk.h + '" style="aspect-ratio:' + wk.w + '/' + wk.h + '" role="img" aria-label="Work ' + wk.id + ', drawn one stroke at a time">' +
         '<g class="zone">' + z + '</g><g class="done"></g><path class="now" d=""/><circle class="at" r="' + f(Math.max(wk.w, wk.h) / 110) + '" style="display:none"/></svg><figcaption></figcaption></figure>';
+    }).join('') + three.map(function (wk, c) {
+      return '<figure class="blank" data-id="' + wk.id + '" style="grid-column:' + (c + 1) + ';grid-row:2"><svg class="frame" viewBox="0 0 ' + wk.w + ' ' + wk.h + '" style="aspect-ratio:' + wk.w + '/' + wk.h + '" role="img" aria-label="Work ' + wk.id + ': the canvas still outside every stroke">' +
+        hatchDefs('s' + wk.id, wk, 0) + '<g class="bx">' + boxesSvg(wk, 'hair') + '</g><rect class="ln cur" style="display:none"/></svg><figcaption></figcaption></figure>';
     }).join('');
-    stepField(0); stepText();
+    $('s-range').max = stepMax();
+    $('works').innerHTML = worksHtml(three);
+    Array.prototype.forEach.call(document.querySelectorAll('#ten a'), function (a) { a.classList.toggle('in', three.some(function (w) { return a.getAttribute('href') === '#w' + w.id; })); });
+    history.replaceState(null, '', location.pathname + '?ids=' + SET.map(function (w) { return w.id; }).join(',') + '&three=' + STEP.age.join(','));   // 這一組、這三件的網址可以留著、可以傳給別人
+    stepGoto(0);
   }
-  function stepField(k) {                                // 墊在底下的那一層：別的作品第 k 筆的起點，一格一格數
+  function swapIn(wk) {                                  // 把十件裡的另一件換進來：換掉待最久的那一件
+    var age = STEP.age.slice(1).concat([wk.id]);
+    stepSet(age.map(byId).filter(Boolean)); STEP.age = age;
+  }
+  function stepField(k) {                                // 上排墊在底下的那一層：別的作品第 k 筆的起點，一格一格數
     STEP.set.forEach(function (wk) {
-      var fig = $('three').querySelector('figure[data-id="' + wk.id + '"]'), rs = fig.querySelectorAll('.zone rect'), c = k < wk.n && k < SM.KEEP ? SM.cells(BASE.works, k, wk.id) : null;
+      var rs = fig(wk, 'play').querySelectorAll('.zone rect'), c = k < wk.n && k < SM.KEEP ? SM.cells(BASE.works, k, wk.id) : null;
       wk.field = c;
       for (var i = 0; i < rs.length; i++) rs[i].setAttribute('opacity', c && c.n ? f(Math.min(0.5, c.counts[i] / c.n * 1.6)) : 0);
     });
   }
+  function blankDraw(wk, thin, red) {                    // 下排：前 thin 筆的框是細線、框住的地方不再畫斜線；第 red 筆（-1 = 沒有）是紅框
+    var fg = fig(wk, 'blank'), mks = fg.querySelectorAll('.mk'), bxs = fg.querySelectorAll('.bx rect'), cur = fg.querySelector('.cur'), cap = fg.querySelector('figcaption');
+    for (var i = 0; i < mks.length; i++) { mks[i].style.display = i < thin ? '' : 'none'; bxs[i].style.display = i < thin ? '' : 'none'; }
+    if (red >= 0) {
+      var s = wk.strokes[red], b = s.box;
+      cur.setAttribute('x', f(b[0])); cur.setAttribute('y', f(b[1])); cur.setAttribute('width', f(Math.max(1, b[2]))); cur.setAttribute('height', f(Math.max(1, b[3]))); cur.style.display = '';
+      cap.innerHTML = 'before ' + nn(red) + '   ' + pc(s.openBefore) + ' % of the canvas open<span>' + nn(red) + ' boxed in ' + pc(s.area) + ' %   ' + pc(s.newShare) + ' % of that was open ground</span>';
+    } else {
+      cur.style.display = 'none';
+      cap.innerHTML = (thin >= wk.n ? 'after the last stroke' : 'before ' + nn(thin)) + '   ' + pc(thin ? 1 - wk.strokes[thin - 1].boxedAfter : 1) + ' % of the canvas open';
+    }
+  }
   function stepText() {
-    var k = STEP.k, max = Math.max.apply(null, STEP.set.map(function (w) { return w.n; })), done = k >= max;
+    var k = STEP.k, max = stepMax(), done = k >= max;
     STEP.set.forEach(function (wk) {
-      var cap = $('three').querySelector('figure[data-id="' + wk.id + '"] figcaption'), head = '<b><a href="#w' + wk.id + '">#' + wk.id + '</a></b>   ', j = k - 1, t;
+      var cap = fig(wk, 'play').querySelector('figcaption'), head = '<b><a href="#w' + wk.id + '">#' + wk.id + '</a></b>   ', j = k - 1, t;
       if (!k) t = head + wk.n + ' strokes<span>before stroke 01</span>';
       else if (j >= wk.n) t = head + 'finished at ' + nn(wk.n - 1);
       else {
@@ -546,21 +576,37 @@
           (near !== null && near !== undefined ? (c && c.n && st ? '\n' : '') + 'nearer to the marks than ' + pc(near) + ' % of the canvas' : '') + '</span>';
       }
       cap.innerHTML = t;
+      var art = $('w' + wk.id), gs = art ? art.querySelectorAll('.seq g') : [];          // 攤開的那一件：順序條跟著亮同一筆
+      for (var i = 0; i < gs.length; i++) gs[i].classList.toggle('on', i === j);
     });
     var nx = $('s-next'); nx.disabled = done || STEP.busy; nx.textContent = done ? 'The three are finished' : '▶  Stroke ' + nn(k);
     var au = $('s-auto'); au.disabled = done; au.setAttribute('aria-pressed', STEP.auto ? 'true' : 'false'); au.textContent = STEP.auto ? '❚❚  Pause' : 'Play on';
-    $('s-out').textContent = done ? '' : STEP.busy ? '' : (k ? 'paused after stroke ' + nn(k - 1) : 'the shading shows where the other works began their first stroke');
+    $('s-range').value = k;
+    $('s-out').textContent = done || STEP.busy ? '' : (k ? 'paused after stroke ' + nn(k - 1) : 'the shading shows where the other works began their first stroke');
+  }
+  function stepGoto(k) {                                 // 直接跳到「已經落下 k 筆」：不播動畫
+    stepHalt(); STEP.auto = false; k = Math.max(0, Math.min(stepMax(), k)); STEP.k = k;
+    STEP.set.forEach(function (wk) {
+      var fg = fig(wk, 'play'), now = fg.querySelector('.now'), at = fg.querySelector('.at'), red = k >= 1 && k <= wk.n ? k - 1 : -1, thin = red >= 0 ? red : Math.min(k, wk.n), h = '';
+      for (var i = 0; i < thin; i++) h += '<path d="' + fullD(wk.strokes[i]) + '" stroke-width="' + lineW(wk, wk.strokes[i]) + '"/>';
+      fg.querySelector('.done').innerHTML = h;
+      if (red >= 0) { var s = wk.strokes[red]; now.setAttribute('d', fullD(s)); now.setAttribute('stroke-width', lineW(wk, s)); at.setAttribute('cx', f(s.p[0][0])); at.setAttribute('cy', f(s.p[0][1])); at.style.display = ''; }
+      else { now.setAttribute('d', ''); at.style.display = 'none'; }
+      blankDraw(wk, thin, red);
+    });
+    stepField(Math.max(0, k - 1)); stepText();
   }
   function stepNext() {
     var k = STEP.k, live = STEP.set.filter(function (w) { return k < w.n; }); if (STEP.busy || !live.length) return;
-    STEP.set.forEach(function (wk) {                      // 上一筆從紅色收進已經畫好的那一層
-      var fig = $('three').querySelector('figure[data-id="' + wk.id + '"]'), now = fig.querySelector('.now');
-      if (k > 0 && k - 1 < wk.n) { var s = wk.strokes[k - 1], p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', strokeD(s, s.p.length)); p.setAttribute('stroke-width', lineW(wk, s)); fig.querySelector('.done').appendChild(p); }
-      now.setAttribute('d', ''); fig.querySelector('.at').style.display = 'none';
+    STEP.set.forEach(function (wk) {                      // 上一筆從紅色收進已經畫好的那一層；下排先露出「這一筆落下之前」的留白
+      var fg = fig(wk, 'play');
+      if (k > 0 && k - 1 < wk.n) { var s = wk.strokes[k - 1], p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', fullD(s)); p.setAttribute('stroke-width', lineW(wk, s)); fg.querySelector('.done').appendChild(p); }
+      fg.querySelector('.now').setAttribute('d', ''); fg.querySelector('.at').style.display = 'none';
+      blankDraw(wk, Math.min(k, wk.n), -1);
     });
     stepField(k); STEP.busy = true; stepText();
     var run = live.map(function (wk) {
-      var fig = $('three').querySelector('figure[data-id="' + wk.id + '"]'), s = wk.strokes[k], rec = s.p[s.p.length - 1][2] - s.p[0][2], at = fig.querySelector('.at'), now = fig.querySelector('.now');
+      var fg = fig(wk, 'play'), s = wk.strokes[k], rec = s.p[s.p.length - 1][2] - s.p[0][2], at = fg.querySelector('.at'), now = fg.querySelector('.now');
       at.setAttribute('cx', f(s.p[0][0])); at.setAttribute('cy', f(s.p[0][1])); at.style.display = ''; now.setAttribute('stroke-width', lineW(wk, s));
       return { s: s, now: now, rec: rec, dur: Math.max(260, Math.min(2000, rec || 600)), i: 1 };   // 照錄下來的速度畫，太長的壓到兩秒
     });
@@ -574,48 +620,30 @@
         r.now.setAttribute('d', strokeD(r.s, r.i));
       });
       if (!all) { STEP.raf = requestAnimationFrame(frame); return; }
-      STEP.busy = false; STEP.k = k + 1; stepText();
+      STEP.busy = false; STEP.k = k + 1;
+      STEP.set.forEach(function (wk) { if (k < wk.n) blankDraw(wk, k, k); });      // 落下了：下排亮出這一筆的框
+      stepText();
       if (STEP.auto) { if (STEP.set.some(function (w) { return STEP.k < w.n; })) STEP.wait = setTimeout(stepNext, 1100); else { STEP.auto = false; stepText(); } }
     };
     STEP.raf = requestAnimationFrame(frame);
   }
   $('s-next').onclick = function () { STEP.auto = false; clearTimeout(STEP.wait); stepNext(); stepText(); };
   $('s-auto').onclick = function () { STEP.auto = !STEP.auto; clearTimeout(STEP.wait); if (STEP.auto && !STEP.busy) stepNext(); stepText(); };
-  $('s-reset').onclick = function () { if (STEP.set.length) stepSet(STEP.set); };
+  $('s-reset').onclick = function () { if (STEP.set.length) stepGoto(0); };
   $('s-three').onclick = function () { if (SET.length) stepSet(null); };
-
-  // ── 一筆一筆走：k = 1…n 是「第 k 筆落下之前」，n + 1 是畫完 ──
-  function setStep(wk, k) {
-    var el = $('w' + wk.id); if (!el) return; k = Math.max(1, Math.min(wk.n + 1, k)); wk.k = k;
-    var main = el.querySelector('figure svg'), mks = main.querySelectorAll('.mk'), bxs = main.querySelectorAll('.bx rect'), cur = main.querySelector('.cur'), cp = main.querySelector('.curpath'), out = el.querySelector('output');
-    for (var i = 0; i < mks.length; i++) { var on = i < k - 1; mks[i].style.display = on ? '' : 'none'; bxs[i].style.display = on ? '' : 'none'; }
-    el.querySelector('input[type=range]').value = k;
-    var gs = el.querySelectorAll('.seq g'); for (var j = 0; j < gs.length; j++) gs[j].classList.toggle('on', j === k - 1);
-    if (k > wk.n) {
-      cur.style.display = 'none'; cp.setAttribute('d', '');
-      out.innerHTML = 'after ' + nn(wk.n - 1) + ' , the last stroke      ' + pc(1 - wk.boxed) + ' % of the canvas is still outside every box';
-    } else {
-      var s = wk.strokes[k - 1], b = s.box;
-      cur.setAttribute('x', f(b[0])); cur.setAttribute('y', f(b[1])); cur.setAttribute('width', f(Math.max(1, b[2]))); cur.setAttribute('height', f(Math.max(1, b[3]))); cur.style.display = '';
-      cp.setAttribute('d', s.p.map(function (q, i) { return (i ? 'L' : 'M') + f(q[0]) + ' ' + f(q[1]); }).join(''));
-      out.innerHTML = 'before <b>' + nn(k - 1) + '</b> of ' + wk.n + '      ' + pc(s.openBefore) + ' % of the canvas is open\n' +
-        '<b>' + nn(k - 1) + '</b> boxes in ' + pc(s.area) + ' % of the canvas      ' + pc(s.newShare) + ' % of its box was open ground      open after : ' + pc(1 - s.boxedAfter) + ' %';
-    }
-  }
-  function stop() { clearInterval(timer); timer = 0; Array.prototype.forEach.call(document.querySelectorAll('.play'), function (b) { b.setAttribute('aria-pressed', 'false'); b.textContent = '▶  Play'; }); }
-  document.addEventListener('input', function (e) {
-    if (e.target.type !== 'range') return; var art = e.target.closest('.work'); if (!art) return; stop();
-    setStep(byId(art.dataset.id), +e.target.value);
-  });
+  $('s-range').oninput = function () { if (STEP.set.length) stepGoto(+this.value); };
   document.addEventListener('click', function (e) {
-    var art = e.target.closest && e.target.closest('.work'); if (!art) return; var wk = byId(art.dataset.id);
-    var g = e.target.closest('.seq g'); if (g) { stop(); setStep(wk, +g.dataset.k + 1); return; }
-    var btn = e.target.closest('.play'); if (!btn) return;
-    var was = btn.getAttribute('aria-pressed') === 'true'; stop(); if (was) return;
-    btn.setAttribute('aria-pressed', 'true'); btn.textContent = '❚❚  Pause';
-    if (wk.k > wk.n) setStep(wk, 1);
-    timer = setInterval(function () { if (wk.k > wk.n) { stop(); return; } setStep(wk, wk.k + 1); }, STEP_MS);
+    if (!e.target.closest) return;
+    var g = e.target.closest('.seq g');                  // 攤開的作品裡點一根順序條：三件一起跳到那一筆
+    if (g) { stepGoto(+g.dataset.k + 1); $('three').scrollIntoView({ behavior: STILL ? 'auto' : 'smooth', block: 'center' }); return; }
+    var a = e.target.closest('a[href^="#w"]'); if (!a) return;
+    var wk = byId(a.getAttribute('href').slice(2)); if (!wk) return;
+    e.preventDefault();
+    // 已經在三件裡：捲到它攤開的地方。不在：換進來，回到 fig.1 從第一筆看
+    if (STEP.set.indexOf(wk) >= 0) { var art = $('w' + wk.id); if (art) art.scrollIntoView({ behavior: STILL ? 'auto' : 'smooth', block: 'start' }); }
+    else { swapIn(wk); $('three').scrollIntoView({ behavior: STILL ? 'auto' : 'smooth', block: 'center' }); }
   });
+
   function byId(id) { return SET.filter(function (w) { return String(w.id) === String(id); })[0]; }
 
   // ── 抽十件、載入 ──
@@ -626,7 +654,7 @@
     return out.sort(function (a, b) { return a.id - b.id; });
   }
   function load(items) {
-    stop(); stepHalt(); say('Loading ' + items.length + ' works …');
+    stepHalt(); say('Loading ' + items.length + ' works …');
     history.replaceState(null, '', location.pathname + '?ids=' + items.map(function (i) { return i.id; }).join(','));   // 這一組的網址可以留著、可以傳給別人
     return Promise.all(items.map(function (it) {
       var wk = { id: it.id, title: it.title || '', art: it.thumbnail || '' };
@@ -653,6 +681,7 @@
     IDX = { pool: items }; NOTES = res[1] || {};
     var want = (new URLSearchParams(location.search).get('ids') || '').split(',').filter(Boolean);
     var fixed = want.map(function (id) { return items.filter(function (i) { return String(i.id) === id; })[0]; }).filter(Boolean);
+    WANT3 = (new URLSearchParams(location.search).get('three') || '').split(',').filter(Boolean);   // 網址指定的三件：等十件載入之後再對
     return load(fixed.length ? fixed : pick());
   }).catch(function (err) { say('Could not load the gallery index: ' + (err && err.message ? err.message : err)); });
 })();
