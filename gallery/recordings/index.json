@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "updated": "2026-12-04",
+  "updated": "2026-12-06",
   "items": [
     {
       "id": "1",
@@ -2304,6 +2304,86 @@
       "tags": [],
       "thumbnail": "./thumbs/74.png?v=1796372290",
       "jsonPath": "./recordings/74.json"
+    },
+    {
+      "id": "75",
+      "title": "untitled",
+      "author": "aluan",
+      "date": "2026-12-06",
+      "engineVersion": "dev",
+      "canvasSize": {
+        "width": 1000,
+        "height": 565
+      },
+      "strokeCount": 25,
+      "durationSec": 46,
+      "brushModesUsed": [
+        1,
+        2,
+        4
+      ],
+      "brushColorModesUsed": [
+        0,
+        29
+      ],
+      "flowCount": 2,
+      "biteCount": 0,
+      "maskCount": 0,
+      "tags": [],
+      "thumbnail": "./thumbs/75.png?v=1796520974",
+      "jsonPath": "./recordings/75.json"
+    },
+    {
+      "id": "76",
+      "title": "untitled",
+      "author": "aluan",
+      "date": "2026-12-06",
+      "engineVersion": "dev",
+      "canvasSize": {
+        "width": 1000,
+        "height": 565
+      },
+      "strokeCount": 17,
+      "durationSec": 77,
+      "brushModesUsed": [
+        1,
+        4
+      ],
+      "brushColorModesUsed": [
+        0
+      ],
+      "flowCount": 6,
+      "biteCount": 0,
+      "maskCount": 0,
+      "tags": [],
+      "thumbnail": "./thumbs/76.png?v=1796520975",
+      "jsonPath": "./recordings/76.json"
+    },
+    {
+      "id": "77",
+      "title": "untitled",
+      "author": "aluan",
+      "date": "2026-12-06",
+      "engineVersion": "dev",
+      "canvasSize": {
+        "width": 1000,
+        "height": 565
+      },
+      "strokeCount": 14,
+      "durationSec": 53,
+      "brushModesUsed": [
+        1,
+        4
+      ],
+      "brushColorModesUsed": [
+        0
+      ],
+      "flowCount": 6,
+      "biteCount": 0,
+      "maskCount": 0,
+      "tags": [],
+      "thumbnail": "./thumbs/77.png?v=1796520976",
+      "jsonPath": "./recordings/77.json"
     }
   ]
 }
