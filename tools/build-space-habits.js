@@ -17,7 +17,7 @@ for (const it of items) {
   const s = M.sequence(M.parse(JSON.parse(fs.readFileSync(file, 'utf8'))));
   if (s.n < 3) continue;
   s.pens.forEach((v, i) => { pens[i] += v; }); s.runs.forEach((v, i) => { runs[i] += v; }); s.jumps.forEach((v, i) => { jumps[i] += v; });
-  delete s.sizes; delete s.pens; delete s.runs; delete s.jumps;
+  delete s.sizes; delete s.lens; delete s.blanks; delete s.pens; delete s.runs; delete s.jumps;
   works.push(Object.assign({ id: String(it.id) }, s));
 }
 const share = a => { const t = a.reduce((x, y) => x + y, 0); return a.map(v => Math.round(v / t * 1000) / 1000); };
