@@ -105,6 +105,14 @@
   .sizes .strip i { position: absolute; top: -5px; bottom: -5px; width: 0; border-left: 2px solid var(--mark); }
   .sizes .num { color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
   @media (max-width: 760px) { .sizes { grid-template-columns: max-content minmax(0, 1fr); } .sizes .num { grid-column: 1 / -1; margin-top: -5px; white-space: normal; } }
+  /* 構圖 → 裝飾 */
+  .kinds .strip { height: 30px; }
+  .kinds .strip svg rect { opacity: 1; }
+  .kinds .strip svg rect.k0 { fill: currentColor; } .kinds .strip svg rect.k1 { fill: currentColor; opacity: 0.32; }
+  .kinds .strip svg rect.k2 { fill: currentColor; } .kinds .strip svg rect.k3 { fill: currentColor; opacity: 0.32; }
+  .kinds .strip i { border-left-color: var(--pen); }
+  .kleg { display: inline-block; width: 8px; vertical-align: baseline; margin: 0 4px 0 12px; background: var(--mark); }
+  .kleg.t { height: 14px; } .kleg.s { height: 7px; } .kleg.l { opacity: 0.32; }
   /* 十件共同的 */
   .shared { display: grid; grid-template-columns: minmax(0, 34em) max-content max-content max-content max-content; gap: 10px 18px; align-items: center; font-size: 12px; }
   .shared .t { font: 400 14px/1.45 var(--body); }
@@ -213,32 +221,41 @@ time   each stroke is drawn at its recorded pace , squeezed to two seconds at mo
   </section>
 
   <section>
-    <h2>fig.5   brush size and length , in order</h2>
+    <h2>fig.5   composition , then decoration</h2>
+    <p class="cap">each stroke read from two things it did : how far it reached , and whether its box took ground that no earlier stroke had boxed
+<i class="kleg t" style="margin-left:0"></i>composition : wide , on new ground <i class="kleg t l"></i>wide , over old ground <i class="kleg s"></i>short , on new ground <i class="kleg s l"></i>decoration : short , on old ground
+wide or short = above or below the cut that best splits that work's own strokes in two      red line = the split of the sequence that leaves the fewest strokes on the wrong side</p>
+    <div class="sizes kinds" id="kinds"></div>
+    <p class="cap" id="cap-kinds" style="margin-top:12px"></p>
+  </section>
+
+  <section>
+    <h2>fig.6   brush size and length , in order</h2>
     <p class="cap">one bar per stroke , first to last   above the line = brush size , eight steps from 0.1 to 10   below the line = length of the stroke , deepest = the longest in that work   heavy line = half of the ink is down by here      ink = brush size × length</p>
     <div class="sizes" id="sizes"></div>
     <p class="cap" id="cap-sizes" style="margin-top:12px"></p>
   </section>
 
   <section>
-    <h2>fig.6   what the ten share</h2>
+    <h2>fig.7   what the ten share</h2>
     <p class="cap" id="cap-shared"></p>
     <div class="shared" id="shared"></div>
   </section>
 
   <section>
-    <h2>fig.7   ten works , bounds</h2>
+    <h2>fig.8   ten works , bounds</h2>
     <p class="cap">one box per stroke : [ min x , min y , max x , max y ] , brush width excluded <i class="legend h"></i>never inside any box      select a work to put it among the three in step</p>
     <div class="ten" id="ten"></div>
   </section>
 
   <section>
-    <h2>fig.8   how each canvas was divided</h2>
+    <h2>fig.9   how each canvas was divided</h2>
     <p class="cap" id="cap-bars"><i class="legend p" style="margin-left:0"></i>painted <i class="legend e"></i>boxed in , not painted <i class="legend o"></i>untouched      sorted by untouched , most first</p>
     <div class="bars" id="bars"></div>
   </section>
 
   <section>
-    <h2>fig.9   the ten together</h2>
+    <h2>fig.10   the ten together</h2>
     <p class="cap">every canvas stretched to the same square and laid on top of the others      darker = more of the ten      lightest = none of them</p>
     <div class="pair">
       <figure id="fig-boxed"></figure>
@@ -248,7 +265,7 @@ time   each stroke is drawn at its recorded pace , squeezed to two seconds at mo
 
   <section>
     <h2>the three , one by one</h2>
-    <p class="cap">the works in step in fig.1      the bars follow the same stroke      select another work in fig.7 to open it here</p>
+    <p class="cap">the works in step in fig.1      the bars follow the same stroke      select another work in fig.8 to open it here</p>
   </section>
   <div id="works"></div>
 
@@ -261,7 +278,7 @@ time   each stroke is drawn at its recorded pace , squeezed to two seconds at mo
 </main>
 
 <!-- 這個檔一改，後面的 v 就要跟著加：瀏覽器會把舊的算法留著十分鐘，跟新的頁面對不上 -->
-<script src="./js/space-measure.js?v=3"></script>
+<script src="./js/space-measure.js?v=4"></script>
 <script>
 (function () {
   'use strict';
@@ -374,20 +391,20 @@ time   each stroke is drawn at its recorded pace , squeezed to two seconds at mo
 
     renderOrder();
 
-    // fig.7 十件並排
+    // fig.8 十件並排
     $('ten').innerHTML = S.map(function (wk) {
       return '<a href="#w' + wk.id + '"><svg class="frame" viewBox="0 0 ' + wk.w + ' ' + wk.h + '" style="aspect-ratio:' + wk.w + '/' + wk.h + '" role="img" aria-label="Bounds of work ' + wk.id + '">' +
         hatchDefs('t' + wk.id, wk, wk.n) + boxesSvg(wk, 'hair') + '</svg><p><b>#' + wk.id + '</b>   ' + wk.n + ' strokes<span>untouched ' + pc(wk.open) + ' %   kept empty ' + pc(wk.empty) + ' %</span></p></a>';
     }).join('');
 
-    // fig.8 比例條
+    // fig.9 比例條
     $('bars').innerHTML = S.slice().sort(function (a, b) { return b.open - a.open; }).map(function (wk) {
       return '<a href="#w' + wk.id + '">#' + wk.id + '</a><div class="bar" role="img" aria-label="Work ' + wk.id + ': painted ' + pc(wk.painted) + ' percent, boxed in but not painted ' + pc(wk.empty) + ' percent, untouched ' + pc(wk.open) + ' percent">' +
         '<i class="p" style="width:' + f(wk.painted * 100) + '%"></i><i class="e" style="width:' + f(wk.empty * 100) + '%"></i></div>' +
         '<span class="num">' + pc(wk.painted) + ' / ' + pc(wk.empty) + ' / ' + pc(wk.open) + ' %</span>';
     }).join('');
 
-    // fig.9 十件疊在一起：每張畫布都拉成同一個正方形
+    // fig.10 十件疊在一起：每張畫布都拉成同一個正方形
     var TG = 48, boxed = new Uint8Array(TG * TG), painted = new Uint8Array(TG * TG);
     S.forEach(function (wk) {
       for (var r = 0; r < TG; r++) for (var c = 0; c < TG; c++) {
@@ -459,8 +476,11 @@ time   each stroke is drawn at its recorded pace , squeezed to two seconds at mo
     ['more than half of the strokes are smaller than the largest size used', function (q) { return q.nSmall / q.n > 0.5; }],
     ['the strokes get shorter as the work goes on', function (q) { return q.rhoLen !== null && q.rhoLen < -0.2; }],
     ['the longest quarter of the strokes takes more than three quarters of the open ground', function (q) { return q.longFresh !== null && q.longFresh > 0.75; }],
+    ['composition gives way to decoration within the first fifth of the work', function (q) { return q.sw / q.n < 0.2; }],
+    ['no composition stroke comes back in the last third of the work', function (q) { return q.lateComp === 0; }],
     ['the strokes go into the three largest blanks less often than the same strokes placed at random', function (q) { var a = 0, b = 0; q.hole.forEach(function (t) { a += t[1]; b += t[2]; }); return a < b; }]
   ];
+  var KIND = ['composition : wide , on new ground', 'wide , over old ground', 'short , on new ground', 'decoration : short , on old ground'];
   function sizeStep(v) { var best = 0; SM.SIZES.forEach(function (z, i) { if (Math.abs(z - v) < Math.abs(SM.SIZES[best] - v)) best = i; }); return best; }
 
   function renderOrder() {
@@ -532,7 +552,21 @@ time   each stroke is drawn at its recorded pace , squeezed to two seconds at mo
     $('fig-holes').innerHTML = '<svg viewBox="0 0 ' + HW + ' ' + HH + '" role="img" aria-label="How often a stroke goes into one of the three largest blanks, by third of the work, against the same stroke placed at random">' + ho + '</svg>' +
       '<figcaption>strokes that go into one of the three largest blanks , %<span>' + [0, 1, 2].map(function (t) { var v = nb ? hv[t] : [hv[t][2], hv[t][3]]; return names[t] + ' : ' + pc(v[0]) + ' % , at random ' + pc(v[1]) + ' %'; }).join('      ') + '</span></figcaption>';
 
-    // fig.5 筆刷尺寸與筆跡長度的順序
+    // fig.5 構圖 → 裝飾：一筆一格。高 = 跨得遠，矮 = 跨得短；深 = 佔到新地，淺 = 留在舊地。紅線 = 換手的那一筆
+    $('kinds').innerHTML = S.map(function (wk) {
+      var q = wk.seq, bars = '';
+      q.cls.forEach(function (c, i) { var tall = c < 2; bars += '<rect class="k' + c + '" x="' + f(i + 0.1) + '" y="' + (tall ? 0 : 5) + '" width="0.8" height="' + (tall ? 10 : 5) + '"/>'; });
+      return '<a href="#w' + wk.id + '">#' + wk.id + '</a><div class="strip" role="img" aria-label="Each stroke of work ' + wk.id + ' read as composition or decoration, in order"><svg viewBox="0 0 ' + q.n + ' 10" preserveAspectRatio="none">' + bars + '</svg><i style="left:' + f(q.sw / q.n * 100) + '%"></i></div>' +
+        '<span class="num">' + (q.sw ? 'decoration takes over after ' + nn(q.sw - 1) : 'no composition stroke') + '   composition ' + q.kinds[0] + ' of ' + q.n + '   on the wrong side ' + q.swErr + '</span>';
+    }).join('');
+    var kline = function (label, list) {
+      list = list.filter(function (q) { return q.n >= 10; });
+      return label + '      decoration takes over after stroke ' + nn(Math.round(median(list.map(function (q) { return q.sw; }))) - 1) + ' , ' + pc(median(list.map(function (q) { return q.sw / q.n; }))) + ' % of the way through' +
+        '   on the wrong side : ' + pc(median(list.map(function (q) { return q.swErr / q.n; }))) + ' % of the strokes   a composition stroke in the last third : ' + list.filter(function (q) { return q.lateComp; }).length + ' of ' + list.length + ' works';
+    };
+    $('cap-kinds').textContent = kline('median of these ' + n, seqs) + (nb ? '\n' + kline('median of all ' + nb + '   ', B) : '');
+
+    // fig.6 筆刷尺寸與筆跡長度的順序
     $('sizes').innerHTML = S.map(function (wk) {
       var q = wk.seq, bars = '';
       var longest = Math.max.apply(null, q.lens) || 1;
@@ -546,7 +580,7 @@ time   each stroke is drawn at its recorded pace , squeezed to two seconds at mo
     };
     $('cap-sizes').textContent = line('median of these ' + n, seqs) + (nb ? '\n' + line('median of all ' + nb + '   ', B) : '');
 
-    // fig.6 這十件共同的
+    // fig.7 這十件共同的
     var need = Math.ceil(n * 0.8);
     $('cap-shared').textContent = 'a fixed list , written before the draw      ■ holds in that work   □ does not , in the order ' + S.map(function (w) { return '#' + w.id; }).join(' ') +
       '      shared = holds in at least ' + need + ' of ' + n + '      the lines that fail stay in';
@@ -561,7 +595,7 @@ time   each stroke is drawn at its recorded pace , squeezed to two seconds at mo
   // ══ fig.1 三件同步，一筆一筆 ══
   // 整頁只有一個時鐘：STEP.k = 已經落下幾筆。
   // 上排是筆跡，底下墊著「別的作品的同一筆都從哪裡開始」（習慣）；下排是同一刻的留白：還沒被任何一筆框住的地方（畫面）。
-  // 下面攤開的三件、fig.7 十個小圖上的標記，都跟著這三件走。
+  // 下面攤開的三件、fig.8 十個小圖上的標記，都跟著這三件走。
   var STEP = { set: [], age: [], k: 0, raf: 0, wait: 0, busy: false, auto: false }, WANT3 = null;
   var STILL = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function strokeD(s, upto) { var d = ''; for (var i = 0; i < upto; i++) d += (i ? 'L' : 'M') + f(s.p[i][0]) + ' ' + f(s.p[i][1]); return d; }
@@ -627,7 +661,8 @@ time   each stroke is drawn at its recorded pace , squeezed to two seconds at mo
       else {
         var st = wk.seq.starts[j], c = wk.field, near = wk.seq.near[j];
         t = head + 'stroke ' + nn(j) + ' of ' + wk.n + '<span>' + (c && c.n && st ? c.counts[SM.cellOf(st)] + ' of ' + c.n + ' other works began stroke ' + nn(j) + ' in this cell' : '') +
-          (near !== null && near !== undefined ? (c && c.n && st ? '\n' : '') + 'nearer to the marks than ' + pc(near) + ' % of the canvas' : '') + '</span>';
+          (near !== null && near !== undefined ? (c && c.n && st ? '\n' : '') + 'nearer to the marks than ' + pc(near) + ' % of the canvas' : '') + '</span>' +
+          '<span>read as ' + KIND[wk.seq.cls[j]] + '      reach ' + pc(wk.seq.reach[j]) + ' % of the diagonal' + (wk.seq.cut !== null ? ' , cut ' + pc(wk.seq.cut) + ' %' : '') + (wk.seq.sw ? '      decoration takes over after ' + nn(wk.seq.sw - 1) : '') + '</span>';
       }
       cap.innerHTML = t;
       var art = $('w' + wk.id), gs = art ? art.querySelectorAll('.seq g') : [];          // 攤開的那一件：順序條跟著亮同一筆

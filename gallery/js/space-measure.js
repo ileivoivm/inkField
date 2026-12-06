@@ -44,6 +44,16 @@
     if (Math.sqrt(dx * dx + dy * dy) < 0.01) return null;
     return Math.floor((((Math.atan2(dy, dx) * 180 / Math.PI) + 45 + 360) % 360) / 90) % 4;
   }
+  function otsu(v) {                                    // 把一串數字分成大小兩群，回傳分界（小的那群的最大值）；分不出來 = null
+    var u = v.slice().sort(function (a, b) { return a - b; }), n = u.length, tot = 0, i, acc = 0, best = -1, cut = null;
+    for (i = 0; i < n; i++) tot += u[i];
+    for (i = 0; i < n - 1; i++) {
+      acc += u[i]; if (u[i + 1] === u[i]) continue;
+      var a = i + 1, b = n - a, d = acc / a - (tot - acc) / b, sc = a * b * d * d;
+      if (sc > best) { best = sc; cut = u[i]; }
+    }
+    return cut;
+  }
   function rank(v) {                                    // 等級（同值取平均），算等級相關用
     var n = v.length, o = v.map(function (_, i) { return i; }).sort(function (a, b) { return v[a] - v[b]; }), r = new Array(n), i = 0;
     while (i < n) { var j = i; while (j + 1 < n && v[o[j + 1]] === v[o[i]]) j++; for (var k = i; k <= j; k++) r[o[k]] = (i + j) / 2; i = j + 1; }
@@ -59,7 +69,7 @@
   function sequence(rec) {
     var w = rec.w, h = rec.h, S = rec.strokes, n = S.length, diag = Math.sqrt(w * w + h * h);
     var out = { w: w, h: h, n: n, starts: [], near: [], pens: [0, 0, 0, 0, 0, 0, 0, 0, 0], runs: [0, 0, 0, 0], jumps: [0, 0, 0, 0], ext: [] };   // ext = 前三筆各自的 [筆跡長度, 跨過的範圍, 起點到終點]，單位是畫布對角線
-    var len = [], area = [], size = [], fresh = [], BG = 40, boxed = new Uint8Array(BG * BG);   // boxed = 已經被某一筆的框蓋過的格子
+    var len = [], area = [], size = [], reach = [], fresh = [], BG = 40, boxed = new Uint8Array(BG * BG);   // boxed = 已經被某一筆的框蓋過的格子
     // 取樣格上每個點離「到目前為止的墨」多遠；每畫完一筆更新一次
     var field = new Float64Array(FG * FG), fi, far = diag * 2; for (fi = 0; fi < field.length; fi++) field[fi] = far;
     var seen = [];                                      // 已經畫下去的點（每筆最多留 60 個）
@@ -74,7 +84,7 @@
       // 這一筆的框第一次佔到多少空地（之前沒有任何一筆的框蓋過的格子）
       var bc1 = Math.min(BG - 1, Math.max(0, Math.floor(x1 / w * BG))), bc2 = Math.min(BG - 1, Math.max(0, Math.floor(x2 / w * BG))), br1 = Math.min(BG - 1, Math.max(0, Math.floor(y1 / h * BG))), br2 = Math.min(BG - 1, Math.max(0, Math.floor(y2 / h * BG))), got = 0, bx, by;
       for (by = br1; by <= br2; by++) for (bx = bc1; bx <= bc2; bx++) if (!boxed[by * BG + bx]) { boxed[by * BG + bx] = 1; got++; }
-      fresh.push(got);
+      fresh.push(got); reach.push(Math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)) / diag);
       if (k < 3) out.ext.push([r3(L / diag), r3(Math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)) / diag), r3(Math.sqrt((p[p.length - 1][0] - p[0][0]) * (p[p.length - 1][0] - p[0][0]) + (p[p.length - 1][1] - p[0][1]) * (p[p.length - 1][1] - p[0][1])) / diag)]);
       var st = [p[0][0] / w, p[0][1] / h], t = third(st); out.pens[t[1] * 3 + t[0]]++;
       // 這一筆往哪個方向走（起點 → 終點）、這一筆的起點在上一筆起點的哪一邊。0 右 1 下 2 左 3 上
@@ -120,6 +130,18 @@
     for (k = 0; k < n; k++) all += fresh[k];
     for (k = 0; k < q; k++) lng += fresh[byLen[k]];
     out.longFresh = all ? r3(lng / all) : null;
+    // 構圖還是裝飾：每一筆只看它做了的兩件事。跨得遠不遠（跟這件作品自己的分界比），它的框有沒有佔到之前沒被框過的地。
+    // 0 構圖 = 跨得遠、佔新地；3 裝飾 = 跨得短、留在舊地；1 = 跨得遠但在舊地上；2 = 跨得短但落在新地。
+    // 分界不是我訂的數字：取能把這件作品的筆分成「遠」「短」兩群、兩群差最多的那個值（Otsu）。
+    var cut = otsu(reach), cls = [], kinds = [0, 0, 0, 0], c;
+    for (k = 0; k < n; k++) { c = (cut !== null && reach[k] > cut) ? (fresh[k] > 0 ? 0 : 1) : (fresh[k] > 0 ? 2 : 3); cls.push(c); kinds[c]++; }
+    // 從構圖換成裝飾的那一筆：把整件切成前後兩段，讓「前段不是構圖的」加「後段還是構圖的」最少
+    var after = kinds[0], before = 0, bestK = 0, bestE = after;
+    for (k = 0; k < n; k++) { if (cls[k] === 0) after--; else before++; if (before + after < bestE) { bestE = before + after; bestK = k + 1; } }
+    out.cut = cut === null ? null : r3(cut); out.kinds = kinds;
+    out.sw = bestK; out.swErr = bestE;                           // 前 sw 筆算構圖段；swErr = 站錯邊的筆數
+    out.lateComp = 0; for (k = Math.floor(n * 2 / 3); k < n; k++) if (cls[k] === 0) out.lateComp = 1;   // 最後三分之一還有沒有構圖的筆
+    out.cls = cls; out.reach = reach.map(r3);                    // 瀏覽器畫圖用；寫基準檔時會拿掉
     var bl = blanks(rec);
     out.hole = bl.thirds;                                        // 前 / 中 / 後三段：[幾筆, 進了最大空白的幾筆, 亂擺的話會是幾筆]
     out.blanks = bl.steps;                                       // 每一筆的細節：瀏覽器畫圖用；寫基準檔時會拿掉
