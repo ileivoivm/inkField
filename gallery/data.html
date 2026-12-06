@@ -65,6 +65,7 @@
   .empty { display: grid; place-items: center; color: var(--dim); font-size: 12px; }
 
   svg { display: block; width: 100%; height: auto; color: var(--mark); overflow: visible; }
+  svg.frame { overflow: hidden; }   /* 有些作品畫到畫布外面：主圖一律裁在框內，不要蓋到下面的圖說 */
   svg .ln { fill: none; stroke: currentColor; vector-effect: non-scaling-stroke; stroke-width: 1px; stroke-linejoin: round; stroke-linecap: round; }
   svg .hair { stroke-width: 0.7px; }
   svg .faint { stroke-width: 0.6px; opacity: 0.35; }
@@ -380,12 +381,16 @@
 
     // fig.7 用了多少畫布：所有取樣點的外框，對照畫布
     var ex = w.ext, ew = ex[2] - ex[0], eh = ex[3] - ex[1], ecx = (ex[0] + ex[2]) / 2, ecy = (ex[1] + ex[3]) / 2, off = Math.hypot(ecx - w.w / 2, ecy - w.h / 2), ca = 16 * U;
-    o = svgOpen(w, 'Extent of all strokes against the canvas');
+    // 畫到畫布外面的作品：這張圖的範圍放大到兩者都看得到，畫布另外畫一個框
+    var vx0 = Math.min(0, ex[0]), vy0 = Math.min(0, ex[1]), vx1 = Math.max(w.w, ex[2]), vy1 = Math.max(w.h, ex[3]), over = vx0 < 0 || vy0 < 0 || vx1 > w.w || vy1 > w.h;
+    if (over) { var vp = 14 * U; vx0 -= vp; vy0 -= vp; vx1 += vp; vy1 += vp; }
+    o = '<svg class="frame" style="max-width:calc(84vh * ' + f(vx1 - vx0) + ' / ' + f(vy1 - vy0) + ')" viewBox="' + f(vx0) + ' ' + f(vy0) + ' ' + f(vx1 - vx0) + ' ' + f(vy1 - vy0) + '" role="img" aria-label="Extent of all strokes against the canvas">';
+    if (over) o += '<rect class="ln hair" x="0" y="0" width="' + w.w + '" height="' + w.h + '"/>';
     o += '<path class="ln faint" style="opacity:0.5" d="' + w.strokes.map(function (s) { return dOf(s.p, 1, 0, 0); }).join('') + '"/>';
     o += '<rect class="ln bold" x="' + f(ex[0]) + '" y="' + f(ex[1]) + '" width="' + f(Math.max(1, ew)) + '" height="' + f(Math.max(1, eh)) + '"/>';
     o += '<path class="ln hair" d="M' + f(w.w / 2 - ca) + ' ' + f(w.h / 2) + 'h' + f(ca * 2) + 'M' + f(w.w / 2) + ' ' + f(w.h / 2 - ca) + 'v' + f(ca * 2) + '"/>';
     o += '<path class="ln hair" d="M' + f(w.w / 2) + ' ' + f(w.h / 2) + 'L' + f(ecx) + ' ' + f(ecy) + '"/><circle class="ln bold hole" cx="' + f(ecx) + '" cy="' + f(ecy) + '" r="' + f(7 * U) + '"/>';
-    $('fig-extent').innerHTML = o + '</svg><figcaption>fig.7   extent   [ min , max ] of every point   + = canvas centre   ○ = extent centre<span>' +
+    $('fig-extent').innerHTML = o + '</svg><figcaption>fig.7   extent   [ min , max ] of every point   + = canvas centre   ○ = extent centre' + (over ? '   thin frame = canvas' : '') + '<span>' +
       'x ' + Math.round(ew / w.w * 100) + ' %   y ' + Math.round(eh / w.h * 100) + ' % of canvas   offset ' + Math.round(off) + ' px ( ' + (off / w.w * 100).toFixed(1) + ' % of width )<br>' +
       'margin   left ' + Math.round(ex[0]) + '   right ' + Math.round(w.w - ex[2]) + '   top ' + Math.round(ex[1]) + '   bottom ' + Math.round(w.h - ex[3]) + ' px</span></figcaption>';
 
