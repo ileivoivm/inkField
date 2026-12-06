@@ -132,6 +132,10 @@
   .block div { padding: 8px 10px 10px; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); min-width: 0; overflow-wrap: anywhere; }
   .block small { display: block; color: var(--dim); font-size: 10px; letter-spacing: 0.06em; }
   @media (max-width: 640px) { .block { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .more { margin: 26px 0 0; max-width: 62em; font: 400 14px/1.7 var(--body); color: var(--dim); }
+  .more a { color: var(--mark); white-space: nowrap; }
+  .more a.alt { color: var(--dim); margin-left: 10px; font-size: 12px; }
+  @media (max-width: 640px) { .more a { white-space: normal; } }
   footer { margin-top: 18px; color: var(--dim); font-size: 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; }
   a { color: inherit; }
   body.drag::after { content: "Drop to load"; position: fixed; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--ground) 88%, transparent); font: 500 18px var(--body); z-index: 9; border: 2px dashed var(--mark); }
@@ -218,6 +222,9 @@
   </section>
 
   <div class="block" id="block"></div>
+  <p class="more">The speed, order and extent figures on this page come from an earlier study of how a recording carries emotion and intention: hesitation, acceleration, pauses, composition.
+    <a href="https://ileivoivm.github.io/inkField/tech/emotion-intention.html">More methods for reading emotion from a recording →</a>
+    <a class="alt" href="https://ileivoivm.github.io/inkField/tech/en/emotion-intention.html">English version</a></p>
   <footer>
     <span>inkField   Aluan Wang</span>
     <a href="https://aluanwang.com/short-form/inkfield2026/">aluanwang.com/short-form/inkfield2026</a>
