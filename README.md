@@ -32,6 +32,7 @@ You can paint, mint, sell — full copyright is yours. Source code will be fully
 | [Gallery](#gallery) | Browse, fork, and submit recordings |
 | [Open Creative License](#open-creative-license) | What you can and can't do |
 | [Fork — Stand on Someone's Path](#fork--stand-on-someones-path) | Continue someone else's recording |
+| [Experiments — Ink Flow](#experiments--ink-flow) | Small models learning brush habits from the recordings |
 | [Source Code](#source-code) | Open-source status |
 | [Install as App / Offline Use (PWA)](#install-as-app--offline-use-pwa) | iPad / offline painting |
 | [Documentation](#documentation) | Tech articles & AI agent guides |
@@ -128,6 +129,14 @@ An inkField recording is not just an image — it is a complete creative path: e
 By submitting to the gallery, you agree to share your creative path openly. You still own your work. But you are giving the world permission to learn from it, and perhaps to stand on it and keep going.
 
 This is a departure from traditional copyright thinking. It might feel risky. It might also be meaningful — the idea that creative process is not something to lock away, but something worth passing on.
+
+---
+
+## Experiments — Ink Flow
+
+[**webgpu-inkfield**](https://github.com/ileivoivm/webgpu-inkfield) is a series of experiments that grew out of inkField's recordings. I have painted 69 ink works in inkField, and every one of them was recorded. In these experiments, small models watch those recordings and try to learn my brush habits — which way a line likes to go, where the next stroke lands, where the paper stays blank — until an apprentice can paint stroke by stroke in your browser.
+
+Each step is a page you can open and play with, and the README says plainly what was learned and what was not.
 
 ---
 
