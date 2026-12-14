@@ -140,6 +140,8 @@ Each step is a page you can open and play with, and the README says plainly what
 
 **Auto Paint 自動繪畫.** The latest of those models now lives in inkField itself. Open [artist mode](https://ileivoivm.github.io/inkField/?_artist:1) and press **Auto Paint 自動繪畫** in the *Art System Log* panel: the apprentice composes a whole picture stroke by stroke and the engine paints it with ink. Every press gives a different picture. If the canvas already has your strokes, it asks before clearing them and keeps the current paper size. The model files and what they contain are described in [`apprentice/`](apprentice/README.md).
 
+**Viewing mode.** [`/view/`](https://ileivoivm.github.io/inkField/view/) shows nothing but a framed work on a black wall and one button, **畫一件作品 Paint a Work**. Press it and the apprentice paints a whole work from the first stroke; press again for a new one. The frame and the work scale together to fit the window, wide or tall. To put an image behind it, set `--view-bg-image` at the top of `view/index.html` or add `?bg=your-image.jpg` to the address.
+
 ---
 
 ## Source Code

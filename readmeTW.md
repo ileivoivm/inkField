@@ -128,6 +128,8 @@ inkField 的錄製檔不只是一張圖——它是一條完整的創作路徑�
 
 打開 [Artist 模式](https://ileivoivm.github.io/inkField/?_artist:1)，在 *Art System Log* 面板按 **Auto Paint 自動繪畫**：一個用我的 inkField 錄影訓練的小模型「學徒」會自己一筆一筆想好一整張，再由引擎用墨畫出來。每按一次畫出不同的一張。畫布上已經有你的筆時，會先問再清掉，並沿用目前的紙。模型檔和裡面放了什麼，寫在 [`apprentice/`](apprentice/README.md)。
 
+**觀賞模式**：[`/view/`](https://ileivoivm.github.io/inkField/view/) 只有黑底上一件裝了框的作品和一個按鈕「畫一件作品 Paint a Work」。按下去，學徒從第一筆畫完一整張；再按換新的一張。畫框和作品一起縮放，橫的直的都完整留在視窗裡。要換底圖：改 `view/index.html` 最上面的 `--view-bg-image`，或在網址後面加 `?bg=你的圖.jpg`。
+
 ---
 
 ## 關於原始碼

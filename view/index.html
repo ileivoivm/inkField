@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>inkField — 畫一件作品 Paint a Work</title>
+<meta name="description" content="觀賞模式：按一下，學徒自己畫完一整張水墨。Viewing mode: press once and the apprentice paints a whole ink work by itself.">
+<meta name="theme-color" content="#000000">
+<style>
+/* ── 可以換的東西 / things you can change ─────────────────────────────
+   底圖 background image:  把 --view-bg-image 改成 url("bg.jpg")（檔案放在 view/ 資料夾），
+                           或在網址加 ?bg=檔案路徑。Set --view-bg-image to url("bg.jpg"), or add ?bg=path to the URL.
+   畫框 frame:             --frame-color 顏色，--frame-ratio 粗細（佔作品短邊的比例）。 */
+:root {
+  --view-bg-color: #000;
+  --view-bg-image: none;
+  --view-bg-size: cover;
+  --view-bg-position: center;
+  --frame-color: #0a0a0a;
+  --frame-edge: rgba(255, 255, 255, .16);   /* 畫框外緣的一條細線，黑底上才看得到框 */
+  --frame-ratio: 0.022;
+  --button-space: 84px;                     /* 下面留給按鈕的高度 */
+  --margin: 4vmin;                          /* 畫框和視窗邊緣的距離 */
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--view-bg-color) var(--view-bg-image) var(--view-bg-position) / var(--view-bg-size) no-repeat fixed;
+  color: #e9e6df; overflow: hidden;
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+#stage { position: fixed; inset: 0 0 var(--button-space) 0; display: flex; align-items: center; justify-content: center; }
+/* 畫框：黑、細、沒有花紋；大小由下面的程式照作品比例和視窗算，跟作品一起縮放 */
+#frame {
+  position: relative; display: none; flex: none; background: var(--frame-color);
+  box-shadow: 0 0 0 1px var(--frame-edge), 0 18px 60px rgba(0, 0, 0, .55);
+}
+#frame.on { display: block; }
+#art { position: absolute; overflow: hidden; background: #111; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .5); }
+#art iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; opacity: 0; transition: opacity .6s ease; }
+#art iframe.show { opacity: 1; }
+#bar { position: fixed; left: 0; right: 0; bottom: 0; height: var(--button-space); display: flex; align-items: center; justify-content: center; padding-bottom: env(safe-area-inset-bottom); }
+#paint {
+  font: inherit; font-size: 15px; letter-spacing: .08em; color: #e9e6df; background: rgba(0, 0, 0, .55);
+  border: 1px solid rgba(233, 230, 223, .55); border-radius: 0; min-height: 44px; padding: 10px 26px; cursor: pointer;
+  transition: background .2s, color .2s, opacity .2s;
+}
+#paint:hover:not(:disabled) { background: #e9e6df; color: #000; }
+#paint:focus-visible { outline: 2px solid #e9e6df; outline-offset: 3px; }
+#paint:disabled { opacity: .45; cursor: default; }
+@media (prefers-reduced-motion: reduce) { #art iframe, #paint { transition: none; } }
+</style>
+</head>
+<body>
+<main id="stage" aria-live="polite">
+  <div id="frame"><div id="art"></div></div>
+</main>
+<div id="bar"><button id="paint" type="button">畫一件作品 Paint a Work</button></div>
+
+<script src="../apprentice/auto-paint.js?v=2"></script>
+<script>
+'use strict';
+// 觀賞模式 Viewing mode
+// 按一下：學徒（apprentice/，19v）想好一整張 → 交給框裡的 inkField 引擎用墨畫出來。再按一下換新的一張。
+// 每一張有自己的紙張大小。換紙時這一頁不重新載入：框裡換一個新的畫布（引擎在框裡重新起一個，照新的紙），
+// 舊的那張留到新的準備好才換掉。
+(function () {
+  const $ = id => document.getElementById(id);
+  const frame = $('frame'), art = $('art'), btn = $('paint'), stage = $('stage');
+  const ENGINE = '../index.html';
+  const LABEL = '畫一件作品 Paint a Work', LOADING = '準備中 Preparing…', FAILED = '沒有成功，再按一次 Failed — press again';
+  let size = null, busy = false, current = null;
+
+  // 底圖：?bg=路徑（相對這一頁）或 CSS 變數 --view-bg-image
+  try { const bg = new URLSearchParams(location.search).get('bg'); if (bg && /^[\w./%-]+$/.test(bg)) document.documentElement.style.setProperty('--view-bg-image', 'url("' + bg + '")'); } catch (e) {}
+
+  // 畫框＋作品整個放進視窗：等比縮放、置中；視窗改大小時重算
+  function layout() {
+    if (!size) return;
+    const cs = getComputedStyle(document.documentElement), ratio = parseFloat(cs.getPropertyValue('--frame-ratio')) || 0.022;
+    const box = stage.getBoundingClientRect(), m = Math.min(innerWidth, innerHeight) * 0.04;
+    const availW = Math.max(40, box.width - 2 * m), availH = Math.max(40, box.height - 2 * m);
+    const t0 = Math.min(size.w, size.h) * ratio;                       // 畫框粗細（作品的像素單位）
+    const s = Math.min(availW / (size.w + 2 * t0), availH / (size.h + 2 * t0));
+    const w = Math.floor(size.w * s), h = Math.floor(size.h * s), t = Math.max(2, Math.round(t0 * s));
+    frame.style.width = (w + 2 * t) + 'px'; frame.style.height = (h + 2 * t) + 'px';
+    art.style.left = art.style.top = t + 'px'; art.style.width = w + 'px'; art.style.height = h + 'px';
+  }
+  addEventListener('resize', layout);
+  addEventListener('orientationchange', layout);
+
+  // 框裡的引擎只留畫布：其他提示、面板都收起來
+  function strip(doc) {
+    try {
+      const st = doc.createElement('style');
+      st.textContent = 'html,body{background:transparent!important;overflow:hidden!important}.toggle-hint,.toggle-hint-btn,.overlay,.control-panel,.flow-effect-panel,#brush-hint,#effect-hint,#flow-hint,#mask-hint{display:none!important}*{cursor:default!important}'
+        + '#defaultCanvas0{position:fixed!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;margin:0!important;transform:none!important}';     // 畫布貼滿畫框（框的比例就是紙的比例）
+      doc.head.appendChild(st);
+    } catch (e) {}
+  }
+
+  async function paint() {
+    if (busy) return;
+    busy = true; btn.disabled = true; btn.textContent = LOADING;
+    try {
+      const rec = await window.inkfieldAutoPaintGenerate();
+      // 觀賞用：不顯示引擎的文字記錄、格線、路徑預覽，鏡頭不動
+      rec.initialPanelToggles = Object.assign({}, rec.initialPanelToggles, { screenText: false, showGridOverlay: false, showFuturePathPreview: false, doMoving: false });
+      const key = 'inkfield-view-' + Date.now();
+      localStorage.setItem(key, JSON.stringify(rec));
+      const f = document.createElement('iframe');
+      f.title = 'inkField'; f.setAttribute('aria-label', '學徒正在畫的作品 The work being painted');
+      await new Promise((res, rej) => {
+        const to = setTimeout(() => rej(new Error('engine timeout')), 45000);
+        // showStrokeDivider：引擎在畫面底部畫的筆畫分隔線，觀賞時不要（引擎開始播放時會把它設回 true，所以固定成 false）
+        f.addEventListener('load', () => { clearTimeout(to); try { Object.defineProperty(f.contentWindow, 'showStrokeDivider', { get: () => false, set: () => {}, configurable: true }); } catch (e) {} strip(f.contentDocument); res(); }, { once: true });
+        f.src = ENGINE + '?recording=' + encodeURIComponent('local:' + key) + '&snapshot=1';   // snapshot=1：畫完停住，不循環
+        art.appendChild(f);
+      }).catch(e => { f.remove(); try { localStorage.removeItem(key); } catch (x) {} throw e; });
+      // 新的畫布準備好了：換紙（畫框照新的比例重算）、舊的那張拿掉
+      size = { w: rec.canvasSize.width, h: rec.canvasSize.height };
+      const bg = rec.canvasBackgroundColor; if (Array.isArray(bg)) art.style.background = 'rgb(' + bg.join(',') + ')';
+      frame.classList.add('on'); layout();
+      const old = current; current = f;
+      requestAnimationFrame(() => f.classList.add('show'));
+      if (old) setTimeout(() => old.remove(), 700);
+      window.__viewState = { strokes: rec.events.filter(e => e.m === 'mp').length, size, durationMs: rec.events[rec.events.length - 1].t };
+      btn.textContent = LABEL;
+    } catch (e) {
+      console.error('[view]', e); btn.textContent = FAILED;
+    } finally { busy = false; btn.disabled = false; }
+  }
+  btn.addEventListener('click', paint);
+  // auto-paint.js 載入模型時會找 #auto-paint-btn 改字；這一頁沒有那顆按鈕，所以不受影響
+})();
+</script>
+</body>
+</html>
