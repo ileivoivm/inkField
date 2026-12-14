@@ -25,6 +25,7 @@ inkfield-mint-vX.X.X/
 │   ├── p5.easycam.js
 │   ├── inconsolata.otf
 │   └── *.json              ← sample recordings (replace with your own)
+├── apprentice/             ← Auto Paint 自動繪畫: the apprentice model (see apprentice/README.md)
 ├── llms.txt                ← AI/agent context
 ├── README-MINT.md          ← this file
 └── LICENSE

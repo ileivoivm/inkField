@@ -13,6 +13,7 @@ What's inside the zip (everything a creator needs to mint on fxhash / objkt):
   assets/fxhash.min.js, assets/cursor-dot.png, assets/cursor-cross.png
   lib/p5.js, lib/p5.easycam.js, lib/inconsolata.otf
   lib/*.json                (sample recordings — replace with your own)
+  apprentice/               (Auto Paint: the apprentice model and its code)
   llms.txt                  (optional AI/agent context)
   README-MINT.md            (mint instructions)
   LICENSE                   (Open Creative License, if present)
@@ -49,6 +50,7 @@ INCLUDE_FILES = [
 # Whole directories to include (recursive)
 INCLUDE_DIRS = [
     "lib",
+    "apprentice",   # Auto Paint 自動繪畫: the apprentice model (about 3.4 MB raw), loaded only when the button is pressed
 ]
 
 # Inside INCLUDE_DIRS, drop files matching these rules.
