@@ -1125,6 +1125,11 @@
       <button id="load-recording" class="action-btn load-btn" aria-label="Load a recording JSON file from disk via file picker">Load Json</button>
     </div>
 
+    <!-- Auto Paint 自動繪畫: the apprentice model (apprentice/) paints a whole picture by itself -->
+    <div class="load-section">
+      <button id="auto-paint-btn" class="action-btn load-btn" title="自動繪畫：學徒模型自己畫完一整張（會清掉目前的畫布）" aria-label="Auto Paint: the apprentice model composes and paints a whole picture by itself. This clears the current canvas. API: window.inkfieldAutoPaint()">Auto Paint 自動繪畫</button>
+    </div>
+
     <!-- Snapshot Download Button (bottom of Art System Log) -->
     <div class="load-section">
       <button
@@ -1848,6 +1853,7 @@
     }
   </script>
   <!-- ▲ PWA Service Worker -->
+  <script src="apprentice/auto-paint.js?v=1" defer></script>
 </body>
 
 </html>

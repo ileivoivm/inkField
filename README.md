@@ -138,6 +138,8 @@ This is a departure from traditional copyright thinking. It might feel risky. It
 
 Each step is a page you can open and play with, and the README says plainly what was learned and what was not.
 
+**Auto Paint 自動繪畫.** The latest of those models now lives in inkField itself. Open [artist mode](https://ileivoivm.github.io/inkField/?_artist:1) and press **Auto Paint 自動繪畫** in the *Art System Log* panel: the apprentice composes a whole picture stroke by stroke and the engine paints it with ink. It clears the current canvas; every press gives a different picture. The model files and what they contain are described in [`apprentice/`](apprentice/README.md).
+
 ---
 
 ## Source Code
