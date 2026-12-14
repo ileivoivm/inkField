@@ -6,11 +6,13 @@
 // 結果是一份一般的 inkField 錄影，交給 window.loadRecordingFromText()，由引擎用墨畫出來。
 //
 // The model files (about 3.4 MB) are loaded only when the button is first pressed.
-// API: window.inkfieldAutoPaint() → Promise<{ ok, strokes, canvasSize, reloading?, error? }>
+// If the canvas already has strokes you drew, the button asks first and keeps the current paper size (no page reload).
+// On an empty canvas the apprentice picks the paper; a different size reloads the page before painting.
+// API: window.inkfieldAutoPaint({ keepSize?, confirm? }) → Promise<{ ok, strokes, canvasSize, reloading?, cancelled?, error? }>
 (function () {
   'use strict';
   const BASE = (document.currentScript && document.currentScript.src || 'apprentice/auto-paint.js').replace(/[^/]*$/, '');
-  const VER = '1';
+  const VER = '2';
   const FILES = ['duet.js', 'scene.js', 'seq.js', 'phase.js', 'apprentice.js', 'auto-data.js', 'auto.js', 'brush-lib.js', 'brush.js', 'brush-net.js',
     'hand-weights.js', 'hand.js', 'ptex.js', 'c17.js', 'c18.js', 'long-weights.js', 'long.js'];
   // 19v: the 19n weights, drawing the way 18 does, plus two rules for white and BG strokes
@@ -46,9 +48,11 @@
     return loading;
   }
   // One whole picture as an inkField recording (does not touch the canvas).
-  async function generate() {
-    const m = await load(), W = window;
-    const work = m.H.generate(W.INK_AUTO, m.AUTO.makeHoles, { max: 200, stretch: 4, stop: 'learned', bias: STOP_BIAS, c17: { data: W.INK_C17, on: ON, wb: WB } });
+  // size = [width, height] keeps that paper; without it the apprentice picks a paper size itself.
+  async function generate(size) {
+    const m = await load(), W = window, opt = { max: 200, stretch: 4, stop: 'learned', bias: STOP_BIAS, c17: { data: W.INK_C17, on: ON, wb: WB } };
+    if (size && size[0] > 0 && size[1] > 0) { const r = size[0] / size[1]; opt.size = [Math.round(size[0]), Math.round(size[1])]; opt.kind = r > 1.1 ? 'land' : r < 0.9 ? 'port' : 'square'; }
+    const work = m.H.generate(W.INK_AUTO, m.AUTO.makeHoles, opt);
     const rec = m.BN.toInkField(work, W.INK_BRUSH);
     rec.originalFileName = 'inkfield-auto-paint.json';
     rec.generatedBy = 'inkField apprentice 19v';
@@ -72,12 +76,27 @@
     }
     return { ok: true, reloading: true };
   }
-  async function autoPaint() {
+  // Is there something of yours on the canvas? Strokes that Auto Paint itself painted do not count, until you draw on them.
+  // 畫布上有沒有你的東西？自動繪畫自己畫的不算，直到你在上面動筆。
+  const OWN = 'inkfieldAutoPaintOwned';
+  const artist = () => location.search.indexOf('_artist:1') !== -1;
+  const strokeCount = () => { try { return (typeof allBrushStrokes !== 'undefined' && allBrushStrokes) ? allBrushStrokes.length : 0; } catch (e) { return 0; } };
+  const hasYours = () => artist() && strokeCount() > 0 && sessionStorage.getItem(OWN) !== '1';
+  document.addEventListener('pointerdown', e => { if (e.target && e.target.tagName === 'CANVAS') { try { sessionStorage.removeItem(OWN); } catch (err) {} } }, true);
+
+  // opt.keepSize: true = keep the current paper, false = let the apprentice pick; default: keep it when the canvas has your strokes.
+  // opt.confirm: false = do not ask before clearing your strokes (the button asks).
+  async function autoPaint(opt) {
+    opt = opt || {};
     if (busy) return { ok: false, error: 'busy' };
     busy = true;
     try {
       if (typeof window.loadRecordingFromText !== 'function') throw new Error('loadRecordingFromText is not available');
-      const { work, rec } = await generate();
+      const yours = hasYours();
+      if (yours && opt.confirm !== false && !window.confirm('Auto Paint clears the strokes on the canvas and paints a new picture on the same paper.\n自動繪畫會清掉畫布上的筆，在同一張紙上畫新的一張。\n\nOK — paint 開始畫\nCancel — keep my picture 留著我的畫')) return { ok: false, cancelled: true, error: 'cancelled' };
+      const keep = opt.keepSize != null ? !!opt.keepSize : yours;
+      const { work, rec } = await generate(keep && typeof width !== 'undefined' ? [width, height] : null);
+      try { sessionStorage.setItem(OWN, '1'); } catch (e) {}
       label('Painting 畫圖中…', true);
       const out = { canvasSize: rec.canvasSize, strokes: work.strokes.length }, json = JSON.stringify(rec);
       return Object.assign(out, play(rec, json));
@@ -90,7 +109,7 @@
     }
   }
   window.inkfieldAutoPaint = autoPaint;
-  window.inkfieldAutoPaintGenerate = () => generate().then(x => x.rec);
-  function wire() { const b = btn(); if (b && !b.__wired) { b.__wired = true; b.addEventListener('click', async () => { const r = await autoPaint(); if (!r.ok) label('Auto Paint failed 失敗：' + r.error, false); }); } }
+  window.inkfieldAutoPaintGenerate = size => generate(size).then(x => x.rec);
+  function wire() { const b = btn(); if (b && !b.__wired) { b.__wired = true; b.addEventListener('click', async () => { const r = await autoPaint(); if (!r.ok && !r.cancelled) label('Auto Paint failed 失敗：' + r.error, false); }); } }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
 })();

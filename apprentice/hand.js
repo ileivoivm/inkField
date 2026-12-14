@@ -258,7 +258,7 @@
       // inkField：先決定這一張有沒有壓力；有壓力時只借第一筆本來就有壓力的作品（沒有壓力的第一筆在權重檔裡是 8 段都 0.18 的填充值，整筆會畫成固定 0.18）
       const NOP18 = !!(opt.c17 && opt.c17.on.mouse18 && root.INK_C18 && Math.random() >= root.INK_C18.p_has_p);
       const POOL = D.works.filter(w => w.kind === kind && !(C17V && C17V.val.includes(String(w.id)))), POOLP = NOP18 ? POOL : POOL.filter(w => HW.first_brush[w.id] && HW.first_brush[w.id].has_p);
-      const src = pick(POOLP.length ? POOLP : POOL), w = src.w, h = src.h;
+      const src = pick(POOLP.length ? POOLP : POOL), w = opt.size ? opt.size[0] : src.w, h = opt.size ? opt.size[1] : src.h;     // inkField：opt.size = [寬, 高] 時用指定的紙（第一筆照樣借）
       const late = Math.random() < ST.late_frac ? 1 : 0, flip = Math.random() < .5 ? -1 : 1;
       const hx = w / Math.max(w, h), hy = h / Math.max(w, h);
       let first = []; for (let k = 0; k < src.first.length / 2; k++) first.push([src.first[2 * k] * flip, src.first[2 * k + 1]]);
