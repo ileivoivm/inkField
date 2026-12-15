@@ -37,9 +37,18 @@ body {
 #stage { position: fixed; inset: 0 0 var(--button-space) 0; display: flex; align-items: center; justify-content: center; }
 /* 畫框：黑、細、沒有花紋；裡面一圈白色留白，再裡面才是作品。大小由下面的程式照作品比例和視窗算，一起縮放 */
 #frame {
-  position: relative; display: none; flex: none; background: var(--frame-color);
-  /* 左上邊緣一點反光、右下邊緣暗一點；框在牆上的投影很淡 */
-  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, .22), inset -1px -1px 0 rgba(0, 0, 0, .6), 2px 3px 10px rgba(0, 0, 0, .13);
+  --u: 12px;                                /* 畫框粗細（程式照縮放設定）；影子和反光都照它算，跟作品一起縮放 */
+  position: relative; display: none; flex: none;
+  /* 框上的反光：光從左上來，上邊和左邊亮一點，往右下暗回去 */
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, .30) 0%, rgba(255, 255, 255, .10) 18%, rgba(255, 255, 255, 0) 42%, rgba(255, 255, 255, 0) 80%, rgba(255, 255, 255, .07) 100%),
+    var(--frame-color);
+  /* 框緣的亮線和暗線；框投在牆上的影子：偏右下、柔和（貼牆的一層深一點，遠的一層淡而散） */
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, .45), inset -1px -1px 0 rgba(0, 0, 0, .65),
+    calc(var(--u) * .18) calc(var(--u) * .28) calc(var(--u) * .5) rgba(0, 0, 0, .30),
+    calc(var(--u) * .9) calc(var(--u) * 1.4) calc(var(--u) * 2.4) rgba(0, 0, 0, .26),
+    calc(var(--u) * 2) calc(var(--u) * 3) calc(var(--u) * 5.5) rgba(0, 0, 0, .14);
 }
 #frame.on { display: block; }
 #mat { position: absolute; background: var(--mat-color); box-shadow: inset 1px 1px 2px rgba(0, 0, 0, .28); }   /* 框的內緣在留白上的一點影子 */
@@ -104,6 +113,7 @@ body {
     const s = Math.min(availW / (size.w + 2 * (m0 + t0)), availH / (size.h + 2 * (m0 + t0))) * (ws > 0 && ws <= 1 ? ws : 1);
     const w = Math.floor(size.w * s), h = Math.floor(size.h * s), t = Math.max(2, Math.round(t0 * s)), p = Math.round(m0 * s);
     frame.style.width = (w + 2 * (p + t)) + 'px'; frame.style.height = (h + 2 * (p + t)) + 'px';
+    frame.style.setProperty('--u', t + 'px');
     mat.style.left = mat.style.top = t + 'px'; mat.style.width = (w + 2 * p) + 'px'; mat.style.height = (h + 2 * p) + 'px';
     art.style.left = art.style.top = p + 'px'; art.style.width = w + 'px'; art.style.height = h + 'px';
   }
