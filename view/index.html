@@ -85,11 +85,12 @@ body {
   border: 1px solid rgba(27, 27, 26, .7); border-radius: 0; min-height: 44px; padding: 10px 26px; cursor: pointer;
   transition: background .2s, color .2s, opacity .2s;
 }
-#paint:hover:not(:disabled) { background: #1b1b1a; color: #f6f5f1; }
+@media (hover: hover) { #paint:hover:not(:disabled) { background: #1b1b1a; color: #f6f5f1; } }   /* 觸控螢幕按過之後不要一直停在反白 */
 #paint:focus-visible { outline: 2px solid #1b1b1a; outline-offset: 3px; }
 #paint:disabled { opacity: .5; cursor: default; }
 /* 準備中：畫面中間一筆慢慢畫出來的墨圈和進度；準備好就淡出 */
 #paint[hidden] { display: none; }
+#paint { max-width: 92vw; }
 #debug { position: fixed; left: 8px; top: 8px; z-index: 9; max-width: min(92vw, 560px); padding: 8px 10px; background: rgba(0, 0, 0, .82); color: #e8ffe8; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-all; pointer-events: none; }
 #loading {
   position: fixed; left: 50%; top: calc((100% - var(--button-space)) / 2); transform: translate(-50%, -50%); z-index: 7;
@@ -125,6 +126,10 @@ body {
   const ENGINE = '../index.html';
   const LABEL = '畫一件作品 Paint a Work', LOADING = '準備中 Preparing…', FAILED = '沒有成功，再按一次 Failed — press again';
   let size = null, busy = false, current = null;
+  // 手機：引擎在觀眾模式預設會擋手機（顯示「Please use a tablet or computer」），除非網址帶 _phone:1，表示是觀眾自己按的。
+  // 這一頁的作品都是按了按鈕才開始，所以手機一律帶 _phone:1，並用 _pix:1（1 倍像素密度；預設 2 倍，手機的顯示記憶體撐不住）。
+  const IS_PHONE = /Mobi|Android|iPhone|iPod/i.test(navigator.userAgent || '') && !/iPad/i.test(navigator.userAgent || '');
+  const PHONE_FAIL = '這支手機跑不動，請用平板或電腦 This phone can’t run it — try a tablet or computer';
   // ?id=作品編號：掛藝廊裡的那一件（照原本錄下的筆畫重播），不是學徒新畫
   let WORK_ID = null; try { const v = new URLSearchParams(location.search).get('id'); if (v && /^[\w-]{1,40}$/.test(v)) WORK_ID = v; } catch (e) {}
   const PLAY = '播放 Play';
@@ -242,8 +247,10 @@ body {
       await new Promise((res, rej) => {
         const to = setTimeout(() => rej(new Error('engine timeout')), 45000);
         // showStrokeDivider：引擎在畫面底部畫的筆畫分隔線，觀賞時不要（引擎開始播放時會把它設回 true，所以固定成 false）
-        f.addEventListener('load', () => { clearTimeout(to); try { Object.defineProperty(f.contentWindow, 'showStrokeDivider', { get: () => false, set: () => {}, configurable: true }); } catch (e) {} strip(f.contentDocument); res(); }, { once: true });
-        f.src = ENGINE + '?recording=' + encodeURIComponent(src) + '&snapshot=1';   // snapshot=1：畫完停住，不循環
+        f.addEventListener('load', () => { clearTimeout(to); try { Object.defineProperty(f.contentWindow, 'showStrokeDivider', { get: () => false, set: () => {}, configurable: true }); } catch (e) {} strip(f.contentDocument);
+          let blocked = false; try { blocked = /Please use a tablet or computer/.test(f.contentDocument.body.textContent || ''); } catch (e) {}
+          if (blocked) { const er = new Error('engine blocked this phone'); er.phone = true; rej(er); } else res(); }, { once: true });
+        f.src = ENGINE + '?recording=' + encodeURIComponent(src) + '&snapshot=1' + (IS_PHONE ? '&_pix:1_phone:1' : '');   // snapshot=1：畫完停住，不循環
         art.appendChild(f); LOAD.set(92);
       }).catch(e => { f.remove(); try { localStorage.removeItem(key); } catch (x) {} throw e; });
       // 新的畫布準備好了：換紙（畫框照新的比例重算）、舊的那張拿掉
@@ -251,16 +258,25 @@ body {
       const bg = rec.canvasBackgroundColor; if (Array.isArray(bg)) art.style.background = 'rgb(' + bg.slice(0, 3).join(',') + ')'; else if (typeof bg === 'string') art.style.background = bg;
       frame.classList.add('on'); layout();
       const old = current; current = f;
+      if (IS_PHONE) watchPhone(f);
       requestAnimationFrame(() => f.classList.add('show'));
       if (old) setTimeout(() => old.remove(), 700);
       try { window.__viewState = { id: WORK_ID, strokes: rec.events.filter(e => e.m === 'mp').length, size, durationMs: rec.events[rec.events.length - 1].t }; } catch (e) { window.__viewState = { id: WORK_ID, size }; }
       if (WORK_ID) btn.hidden = true;          // 掛藝廊作品：開始播之後不留按鈕，觀眾用瀏覽器的返回
       else btn.textContent = LABEL;
     } catch (e) {
-      console.error('[view]', e); btn.textContent = FAILED; btn.hidden = false;
+      console.error('[view]', e); btn.textContent = e && e.phone ? PHONE_FAIL : FAILED; btn.hidden = false;
     } finally { busy = false; btn.disabled = false; LOAD.done(); }
   }
   btn.addEventListener('click', paint);
+  // 手機：畫到一半 WebGL 被系統收走（記憶體不夠），就把那一張拿掉、回到空畫框，並說清楚
+  function watchPhone(f) {
+    const t0 = Date.now(), iv = setInterval(() => {
+      if (current !== f || Date.now() - t0 > 60000) { clearInterval(iv); return; }
+      let cv = null; try { cv = f.contentDocument.getElementById('defaultCanvas0'); } catch (e) {}
+      if (cv && !cv.__watched) { cv.__watched = true; cv.addEventListener('webglcontextlost', () => { clearInterval(iv); if (current !== f) return; f.remove(); current = null; btn.hidden = false; btn.textContent = PHONE_FAIL; }); }
+    }, 500);
+  }
 
   // ── 掛藝廊的作品（?id=）：讀 gallery/recordings/index.json 找到那一件，再讀它的錄影 ──────
   async function loadWork() {
@@ -277,16 +293,15 @@ body {
   }
   if (WORK_ID) {
     // 電腦和 iPad：直接開始。手機：按了才開始（引擎很吃記憶體）
-    const isPhone = /Mobi|Android|iPhone|iPod/i.test(navigator.userAgent || '') && !/iPad/i.test(navigator.userAgent || '');
     btn.textContent = PLAY;
-    if (!isPhone) { btn.hidden = true; paint(); }       // 準備中只顯示中間的墨圈，不顯示按鈕
+    if (!IS_PHONE) { btn.hidden = true; paint(); }       // 準備中只顯示中間的墨圈，不顯示按鈕
   }
 
 
   // ── 光影：樹影搖晃（WebGL，半解析度，multiply 蓋住整個畫面）──────────────────
   // SPEED 晃動速度、BLUR 模糊（0–1）、STR 影子濃淡（0–1）、ANG 光的角度（度）、FADE 畫作上的影子比牆上淡多少、
   // LIFT 畫作上的影子往右下偏幾個像素（像畫紙微微浮在留白上；0＝不偏）
-  const VIEW_VER = '2026-12-15 r35';      // 這一頁的版本，?debug=1 會顯示；改頁面時跟 sw.js 的 CACHE_VERSION 一起改
+  const VIEW_VER = '2026-12-15 r36';      // 這一頁的版本，?debug=1 會顯示；改頁面時跟 sw.js 的 CACHE_VERSION 一起改
   const INFO = { webgl: '還沒開始 not started', shader: '', renderer: '', highp: '', reduce: false, forced: false };
   const LIGHT = { SPEED: 0.12, BLUR: 0.55, STR: 0.30, ANG: -28, FADE: 0.15, LIFT: 2.5, SCALE: 0.5 };
   (function light() {
