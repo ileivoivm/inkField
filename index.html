@@ -1853,6 +1853,24 @@
     }
   </script>
   <!-- ▲ PWA Service Worker -->
+  <!-- ▼ 手機：WebGL 被系統收走（記憶體不夠）時說清楚。嵌在別的頁面裡（gallery、view）時由外面那一頁處理 -->
+  <script>
+    (function () {
+      if (!window._inkMobilePhone || window.parent !== window) return;
+      var n = 0, iv = setInterval(function () {
+        var c = document.getElementById('defaultCanvas0');
+        if (!c) { if (++n > 120) clearInterval(iv); return; }
+        clearInterval(iv);
+        c.addEventListener('webglcontextlost', function () {
+          var d = document.createElement('div');
+          d.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:system-ui;background:#f5f5f5;color:#222;font-size:16px;line-height:1.7';
+          d.textContent = '這支手機跑不動，請用平板或電腦。 This phone can\u2019t run it — please use a tablet or computer.';
+          document.body.appendChild(d);
+        });
+      }, 500);
+    })();
+  </script>
+  <!-- ▲ -->
   <script src="apprentice/auto-paint.js?v=2" defer></script>
 </body>
 

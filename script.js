@@ -2824,14 +2824,7 @@ canvasBackgroundColor[2] = window._demoCanvasBgColor[2];
 }
 const _j725 = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
 const _j726 = /Mobi|Android|iPhone|iPod/i.test(navigator.userAgent || '') && !/iPad/i.test(navigator.userAgent || '');
-if (_j726 && window.APP_MODE === 'collector' && (window.location.search || '').indexOf('_phone:1') === -1) {
-document.body.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100vh;padding:24px;text-align:center;font-family:system-ui;background:#f5f5f5;">' +
-'<div><p style="font-size:48px;margin:0 0 16px;">🖥</p>' +
-'<p style="font-size:18px;font-weight:600;margin:0 0 8px;">Please use a tablet or computer</p>' +
-'<p style="font-size:14px;color:#666;margin:0;">This artwork requires more GPU memory than your phone can provide. Open this link on an iPad or desktop browser for the full experience.</p></div></div>';
-noLoop();
-return;
-}
+// 手機不再擋（原本在 collector 模式整頁換成「Please use a tablet or computer」）；改成下面用 1 倍像素密度
 const _j727 = (window.location.search || '').match(/_pix:([\d.]+)/);
 if (_j727) {
 const _j728 = parseFloat(_j727[1]);
@@ -2842,9 +2835,9 @@ Value: _j728
 });
 }
 } else if (window.APP_MODE === 'collector') {
-_j514 = 2;
+_j514 = _j726 ? 1 : 2;
 _j112('system', '🎨 Collector mode default pixel density', {
-Value: 2
+Value: _j514
 });
 } else if (_j725) {
 const _j729 = 1.0;
