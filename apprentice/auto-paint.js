@@ -25,6 +25,8 @@
 
   const btn = () => document.getElementById('auto-paint-btn');
   function label(t, off) { const b = btn(); if (b) { b.textContent = t; b.disabled = !!off; } }
+  // 載入進度：給想顯示進度的頁面聽（例如 view/）。Loading progress for pages that want to show it.
+  function progress(i, n) { try { window.dispatchEvent(new CustomEvent('inkfield:autoPaintProgress', { detail: { loaded: i, total: n } })); } catch (e) {} }
   function loadOne(f) {
     return new Promise((res, rej) => {
       const s = document.createElement('script'); s.src = BASE + f + '?v=' + VER; s.async = false;
@@ -34,7 +36,7 @@
   async function load() {
     if (model) return model;
     if (!loading) loading = (async () => {
-      for (let i = 0; i < FILES.length; i++) { label('Loading model 載入模型 ' + (i + 1) + '/' + FILES.length, true); await loadOne(FILES[i]); }
+      for (let i = 0; i < FILES.length; i++) { label('Loading model 載入模型 ' + (i + 1) + '/' + FILES.length, true); await loadOne(FILES[i]); progress(i + 1, FILES.length); }
       const W = window;
       W.INK_HAND.knobs.flowb = 0;
       const A = W.Apprentice.make(W.INK_DUET, W.INK_SCENE, W.INK_SEQ, W.INK_PHASE), AUTO = W.AutoAluan.make(A, W.INK_AUTO);

@@ -52,19 +52,8 @@ body {
     calc(var(--u) * 2) calc(var(--u) * 3) calc(var(--u) * 5.5) rgba(0, 0, 0, .14);
 }
 #frame.on { display: block; }
-/* 留白是一張紙卡：表面由左上往右下一點光澤；框的內緣在紙卡左上投一點影子 */
-#mat {
-  position: absolute;
-  background: linear-gradient(135deg, rgba(255, 255, 255, .85) 0%, rgba(255, 255, 255, .25) 30%, rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, .045) 100%), var(--mat-color);
-  box-shadow: inset calc(var(--u) * .22) calc(var(--u) * .32) calc(var(--u) * .6) rgba(0, 0, 0, .24), inset 1px 1px 1px rgba(0, 0, 0, .25);
-}
-/* 紙卡的厚度：開窗的切口是一圈斜面。光從左上來，所以下邊和右邊的斜面亮、上邊和左邊的斜面暗，
-   上、左切口再往作品上投一條細影子。寬度由程式照畫框粗細設定，跟作品一起縮放 */
-#bevel {
-  position: absolute; z-index: 3; pointer-events: none; box-sizing: border-box; border-style: solid; border-width: 2px;
-  border-color: #cfccc3 #fffefa #fffefa #cfccc3;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, .07), inset calc(var(--u) * .16) calc(var(--u) * .2) calc(var(--u) * .4) rgba(0, 0, 0, .30), inset 1px 1px 0 rgba(0, 0, 0, .18);
-}
+/* 留白；框的內緣在留白左上投一點影子。畫紙看起來像另一張紙貼在留白上，是樹影在畫心裡外濃淡不同做出來的（見 LIGHT.FADE） */
+#mat { position: absolute; background: var(--mat-color); box-shadow: inset calc(var(--u) * .22) calc(var(--u) * .32) calc(var(--u) * .6) rgba(0, 0, 0, .22), inset 1px 1px 1px rgba(0, 0, 0, .22); }
 #art { position: absolute; overflow: hidden; background: #eee; }
 /* 光影：最上層，multiply，蓋住牆、框、留白、作品；填滿視窗，不跟作品縮放；不擋滑鼠 */
 #light { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; mix-blend-mode: multiply; display: block; }
@@ -80,17 +69,28 @@ body {
 #paint:hover:not(:disabled) { background: #1b1b1a; color: #f6f5f1; }
 #paint:focus-visible { outline: 2px solid #1b1b1a; outline-offset: 3px; }
 #paint:disabled { opacity: .5; cursor: default; }
+/* 準備中：畫面中間一筆慢慢畫出來的墨圈和進度；準備好就淡出 */
+#loading {
+  position: fixed; left: 50%; top: calc((100% - var(--button-space)) / 2); transform: translate(-50%, -50%); z-index: 7;
+  width: 168px; height: 168px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  background: rgba(246, 245, 241, .9); box-shadow: 0 6px 24px rgba(0, 0, 0, .16); color: rgba(24, 22, 20, .72);
+  font-size: 12px; letter-spacing: .06em; text-align: center; opacity: 0; pointer-events: none; transition: opacity .35s;
+}
+#loading.on { opacity: 1; }
+#loading canvas { width: 96px; height: 96px; display: block; }
+#loading b { font-weight: 500; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { #art iframe, #paint { transition: none; } }
 </style>
 </head>
 <body>
 <main id="stage" aria-live="polite">
-  <div id="frame"><div id="mat"><div id="art"></div><div id="bevel"></div></div></div>
+  <div id="frame"><div id="mat"><div id="art"></div></div></div>
 </main>
 <canvas id="light" aria-hidden="true"></canvas>
+<div id="loading" role="status" aria-live="polite"><canvas aria-hidden="true"></canvas><span>準備中 Preparing</span><b id="loading-pct">0%</b></div>
 <div id="bar"><button id="paint" type="button">畫一件作品 Paint a Work</button></div>
 
-<script src="../apprentice/auto-paint.js?v=2"></script>
+<script src="../apprentice/auto-paint.js?v=3"></script>
 <script>
 'use strict';
 // 觀賞模式 Viewing mode
@@ -99,7 +99,7 @@ body {
 // 舊的那張留到新的準備好才換掉。
 (function () {
   const $ = id => document.getElementById(id);
-  const frame = $('frame'), mat = $('mat'), art = $('art'), bevel = $('bevel'), btn = $('paint'), stage = $('stage');
+  const frame = $('frame'), mat = $('mat'), art = $('art'), btn = $('paint'), stage = $('stage');
   const ENGINE = '../index.html';
   const LABEL = '畫一件作品 Paint a Work', LOADING = '準備中 Preparing…', FAILED = '沒有成功，再按一次 Failed — press again';
   let size = null, busy = false, current = null;
@@ -127,8 +127,6 @@ body {
     frame.style.setProperty('--u', t + 'px');
     mat.style.left = mat.style.top = t + 'px'; mat.style.width = (w + 2 * p) + 'px'; mat.style.height = (h + 2 * p) + 'px';
     art.style.left = art.style.top = p + 'px'; art.style.width = w + 'px'; art.style.height = h + 'px';
-    const bv = Math.max(2, Math.round(t * 0.22));                      // 紙卡切口的寬度
-    bevel.style.left = bevel.style.top = (p - bv) + 'px'; bevel.style.width = (w + 2 * bv) + 'px'; bevel.style.height = (h + 2 * bv) + 'px'; bevel.style.borderWidth = bv + 'px';
     if (window.__viewLight) window.__viewLight.resize();
   }
   addEventListener('resize', layout);
@@ -144,11 +142,59 @@ body {
     } catch (e) {}
   }
 
+  // ── 準備中的動畫：墨圈（和 webgpu-inkfield 的 shared/ink-loading.js 同一筆）＋進度 ──────────
+  // 一筆墨圈慢慢畫出來，收筆變乾、留飛白，畫完淡掉，再從另一個角度畫一圈
+  function inkLoader(ctx, cx, cy, r, t, paper) {
+    const T = 2600, k = Math.floor(t / T), p = (t % T) / T, TURN = 5.55;
+    const d = 1 - Math.pow(1 - Math.min(1, p / 0.62), 2.2);          // 下筆快、收筆慢
+    const fade = p < 0.8 ? 1 : 1 - (p - 0.8) / 0.2;
+    const a0 = -1.9 + k * 2.4, n = Math.max(2, Math.ceil(64 * d));
+    const rad = s => r * (1 + 0.035 * Math.sin(s * 18.85 + k * 1.7));
+    const wid = s => r * 0.27 * Math.min(1, 0.3 + s * 10) * (1 - 0.66 * Math.pow(s, 1.25));   // 起筆按下去，越走越細
+    const at = (s, o) => { const a = a0 + TURN * s, R = rad(s) + o; return [cx + Math.cos(a) * R, cy + Math.sin(a) * R]; };
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.fillStyle = 'rgba(24,22,20,0.86)';
+    ctx.beginPath();
+    for (let i = 0; i <= n; i++) { const s = d * i / n; ctx.lineTo(...at(s, wid(s) / 2)); }
+    for (let i = n; i >= 0; i--) { const s = d * i / n; ctx.lineTo(...at(s, -wid(s) / 2)); }
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = paper; ctx.lineCap = 'round';                      // 飛白：收筆那一段，墨裡透出幾條紙
+    for (let j = 0; j < 3; j++) {
+      const s0 = 0.46 + 0.09 * j;
+      if (d <= s0 + 0.01) continue;
+      ctx.lineWidth = Math.max(0.6, r * (j === 1 ? 0.045 : 0.028));
+      ctx.beginPath();
+      for (let i = 0; i <= 28; i++) { const s = s0 + (d - s0) * i / 28; ctx.lineTo(...at(s, wid(s) * ((j - 1) * 0.3 + 0.07 * Math.sin(s * 47 + j * 2)))); }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  const LOAD = (function () {
+    const box = $('loading'), cv = box.querySelector('canvas'), pct = $('loading-pct'), SZ = 96, dpr = Math.min(2, devicePixelRatio || 1);
+    cv.width = cv.height = Math.round(SZ * dpr); const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    let on = false, t0 = 0, shown = 0, target = 0;
+    function frame(now) {
+      if (!on) return;
+      ctx.clearRect(0, 0, SZ, SZ); inkLoader(ctx, SZ / 2, SZ / 2, 30, now - t0, '#f6f5f1');
+      shown += (target - shown) * 0.2; pct.textContent = Math.round(shown) + '%';
+      requestAnimationFrame(frame);
+    }
+    return {
+      start() { on = true; t0 = performance.now(); shown = target = 0; pct.textContent = '0%'; box.classList.add('on'); requestAnimationFrame(frame); },
+      set(v) { target = Math.max(target, Math.min(100, v)); },                 // 進度只往前
+      done() { if (!on) return; target = shown = 100; pct.textContent = '100%'; box.classList.remove('on'); setTimeout(() => { on = false; }, 400); },
+      get value() { return Math.round(target); },
+    };
+  })();
+  // 進度怎麼算：模型檔 0–70%（第一次才要載）→ 學徒想好一整張 70–85% → 框裡的引擎起來 85–100%
+  addEventListener('inkfield:autoPaintProgress', e => LOAD.set(70 * e.detail.loaded / e.detail.total));
+
   async function paint() {
     if (busy) return;
-    busy = true; btn.disabled = true; btn.textContent = LOADING;
+    busy = true; btn.disabled = true; btn.textContent = LOADING; LOAD.start();
     try {
-      const rec = await window.inkfieldAutoPaintGenerate();
+      const rec = await window.inkfieldAutoPaintGenerate(); LOAD.set(85);
       // 觀賞用：不顯示引擎的文字記錄、格線、路徑預覽，鏡頭不動
       rec.initialPanelToggles = Object.assign({}, rec.initialPanelToggles, { screenText: false, showGridOverlay: false, showFuturePathPreview: false, doMoving: false });
       const key = 'inkfield-view-' + Date.now();
@@ -160,7 +206,7 @@ body {
         // showStrokeDivider：引擎在畫面底部畫的筆畫分隔線，觀賞時不要（引擎開始播放時會把它設回 true，所以固定成 false）
         f.addEventListener('load', () => { clearTimeout(to); try { Object.defineProperty(f.contentWindow, 'showStrokeDivider', { get: () => false, set: () => {}, configurable: true }); } catch (e) {} strip(f.contentDocument); res(); }, { once: true });
         f.src = ENGINE + '?recording=' + encodeURIComponent('local:' + key) + '&snapshot=1';   // snapshot=1：畫完停住，不循環
-        art.appendChild(f);
+        art.appendChild(f); LOAD.set(92);
       }).catch(e => { f.remove(); try { localStorage.removeItem(key); } catch (x) {} throw e; });
       // 新的畫布準備好了：換紙（畫框照新的比例重算）、舊的那張拿掉
       size = { w: rec.canvasSize.width, h: rec.canvasSize.height };
@@ -173,13 +219,14 @@ body {
       btn.textContent = LABEL;
     } catch (e) {
       console.error('[view]', e); btn.textContent = FAILED;
-    } finally { busy = false; btn.disabled = false; }
+    } finally { busy = false; btn.disabled = false; LOAD.done(); }
   }
   btn.addEventListener('click', paint);
 
   // ── 光影：樹影搖晃（WebGL，半解析度，multiply 蓋住整個畫面）──────────────────
-  // SPEED 晃動速度、BLUR 模糊（0–1）、STR 影子濃淡（0–1）、ANG 光的角度（度）、FADE 畫作上的影子比牆上淡多少
-  const LIGHT = { SPEED: 0.35, BLUR: 0.55, STR: 0.42, ANG: -28, FADE: 0.15, SCALE: 0.5 };
+  // SPEED 晃動速度、BLUR 模糊（0–1）、STR 影子濃淡（0–1）、ANG 光的角度（度）、FADE 畫作上的影子比牆上淡多少、
+  // LIFT 畫作上的影子往右下偏幾個像素（像畫紙微微浮在留白上；0＝不偏）
+  const LIGHT = { SPEED: 0.35, BLUR: 0.55, STR: 0.42, ANG: -28, FADE: 0.15, LIFT: 2.5, SCALE: 0.5 };
   (function light() {
     const cv = $('light');
     if (cv.style.display === 'none') return;
@@ -193,7 +240,7 @@ float fbm3(vec2 p){float v=0.,a=.5;mat2 r=rot(.6);for(int i=0;i<3;i++){v+=a*vn(p
 `;
     const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}';
     const FS = `precision highp float;
-uniform vec2 R;uniform float T,BLUR,STR,ANG,FADE;uniform vec4 RECT;${NOISE}
+uniform vec2 R;uniform float T,BLUR,STR,ANG,FADE,OFF;uniform vec4 RECT;${NOISE}
 float leaves(vec2 p,float t,float bl,float detail){
  float gust=.55+.45*sin(t*.21)*sin(t*.34+1.3);
  vec2 piv=vec2(-1.1,1.3);
@@ -215,9 +262,10 @@ float leaves(vec2 p,float t,float bl,float detail){
  return clamp(1.-(1.-a*.95)*(1.-far*.55)*(1.-br*.7),0.,1.);
 }
 void main(){
- vec2 fc=gl_FragCoord.xy; vec2 p=(fc-R*.5)/R.y;
- float sh=leaves(p,T,BLUR,1.);
+ vec2 fc=gl_FragCoord.xy;
  float inPaint=step(RECT.x,fc.x)*step(fc.x,RECT.z)*step(RECT.y,fc.y)*step(fc.y,RECT.w);
+ vec2 p=(fc+inPaint*vec2(-OFF,OFF)-R*.5)/R.y;
+ float sh=leaves(p,T,BLUR,1.);
  float k=STR*sh*(1.-FADE*inPaint);
  vec3 col=vec3(1.)-k*vec3(1.,.975,.93);
  col+= (h21(fc+fract(T))-.5)/255.;
@@ -247,7 +295,7 @@ void main(){
     function draw() {
       gl.viewport(0, 0, cv.width, cv.height);
       gl.uniform2f(u('R'), cv.width, cv.height); gl.uniform1f(u('T'), t + 20); gl.uniform1f(u('BLUR'), LIGHT.BLUR); gl.uniform1f(u('STR'), LIGHT.STR);
-      gl.uniform1f(u('ANG'), LIGHT.ANG * Math.PI / 180); gl.uniform1f(u('FADE'), LIGHT.FADE); gl.uniform4f(u('RECT'), rect[0], rect[1], rect[2], rect[3]);
+      gl.uniform1f(u('ANG'), LIGHT.ANG * Math.PI / 180); gl.uniform1f(u('FADE'), LIGHT.FADE); gl.uniform1f(u('OFF'), LIGHT.LIFT * LIGHT.SCALE); gl.uniform4f(u('RECT'), rect[0], rect[1], rect[2], rect[3]);
       gl.drawArrays(gl.TRIANGLES, 0, 3); frames++;
     }
     function tick(now) {
