@@ -18,7 +18,7 @@ Only what the button needs to run. No training code, no training logs and no sou
 | File | What it is |
 |---|---|
 | `auto-paint.js` | The button: loads the files below, lets the apprentice draw one picture, hands the recording to inkField |
-| `hand.js`, `hand-weights.js` | The network that decides each stroke (model **19v**: the 19n weights, plus two rules that keep white and background-colour strokes where they can be seen) |
+| `hand.js`, `hand-weights.js` | The network that decides each stroke (model **20j**: the 20j weights, plus two rules that keep white and background-colour strokes where they can be seen) |
 | `apprentice.js`, `duet.js`, `scene.js`, `seq.js`, `phase.js` | Stroke shapes and the earlier small networks the hand builds on |
 | `long.js`, `long-weights.js` | Long strokes |
 | `brush-net.js`, `brush.js`, `brush-lib.js` | Turns the strokes into an inkField recording; engine parameters for each brush |
@@ -51,7 +51,7 @@ inkField 的 **Auto Paint 自動繪畫** 按鈕（在 *Art System Log* 面板）
 | 檔案 | 內容 |
 |---|---|
 | `auto-paint.js` | 按鈕：載入下面的檔案、讓學徒畫一張、把錄影交給 inkField |
-| `hand.js`、`hand-weights.js` | 決定每一筆的網路（模型 **19v**：19n 的權重，加上讓白筆和背景色筆畫在看得見的地方的兩條規則） |
+| `hand.js`、`hand-weights.js` | 決定每一筆的網路（模型 **20j**：20j 的權重，加上讓白筆和背景色筆畫在看得見的地方的兩條規則） |
 | `apprentice.js`、`duet.js`、`scene.js`、`seq.js`、`phase.js` | 筆形，和這隻手底下用到的幾個小網路 |
 | `long.js`、`long-weights.js` | 長筆 |
 | `brush-net.js`、`brush.js`、`brush-lib.js` | 把筆畫轉成 inkField 錄影；每種筆刷的引擎參數 |

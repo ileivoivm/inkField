@@ -1,8 +1,8 @@
 // inkField — Auto Paint 自動繪畫
-// The apprentice (model 19v, trained on Aluan's inkField recordings) composes a whole picture stroke by stroke:
+// The apprentice (model 20j, trained on Aluan's inkField recordings) composes a whole picture stroke by stroke:
 // where each stroke starts, its shape, brush, pressure and speed, and when to stop. The result is an ordinary
 // inkField recording, handed to window.loadRecordingFromText() so the engine paints it with ink.
-// 學徒（19v，用阿亂的 inkField 錄影訓練）自己想好一整張：每一筆從哪裡開始、形狀、筆刷、壓力、速度，還有什麼時候停。
+// 學徒（20j，用阿亂的 inkField 錄影訓練）自己想好一整張：每一筆從哪裡開始、形狀、筆刷、壓力、速度，還有什麼時候停。
 // 結果是一份一般的 inkField 錄影，交給 window.loadRecordingFromText()，由引擎用墨畫出來。
 //
 // The model files (about 3.4 MB) are loaded only when the button is first pressed.
@@ -12,10 +12,10 @@
 (function () {
   'use strict';
   const BASE = (document.currentScript && document.currentScript.src || 'apprentice/auto-paint.js').replace(/[^/]*$/, '');
-  const VER = '3';
+  const VER = '4';
   const FILES = ['duet.js', 'scene.js', 'seq.js', 'phase.js', 'apprentice.js', 'auto-data.js', 'auto.js', 'brush-lib.js', 'brush.js', 'brush-net.js',
     'hand-weights.js', 'hand.js', 'ptex.js', 'c17.js', 'c18.js', 'long-weights.js', 'long.js'];
-  // 19v: the 19n weights, drawing the way 18 does, plus two rules for white and BG strokes
+  // 20j (2026-12-16, replaces 19v): the 20j weights, drawn with the same settings as 19v — the way 18 does, plus two rules for white and BG strokes
   // (ink19: start points where the stroke would not show are penalized; vis19: of 8 tries keep the one whose body shows most).
   const ON = { pal: true, white: true, bg: true, size: false, spd: true, knob: true, plan: false, len: true, still: true, noval: true,
     long18: true, mouse18: true, len18: true, pstd18: true, spd18: true, ink19: true, vis19: true };
@@ -105,7 +105,7 @@
     const rec = m.BN.toInkField(work, W.INK_BRUSH);
     if (wild > 0) rec.wild = log;
     rec.originalFileName = 'inkfield-auto-paint.json';
-    rec.generatedBy = 'inkField apprentice 19v';
+    rec.generatedBy = 'inkField apprentice 20j';
     return { work, rec };
   }
   // Hand the recording to the engine. Same paper size: play it right here. Another paper size: the canvas can only be
