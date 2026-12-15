@@ -28,6 +28,7 @@
   --work-scale: 0.9;                        /* 作品連留白、畫框在視窗裡的整體大小（1＝放到最滿） */
   --mat-ratio: 0.083333;                    /* 1/12 */
   --mat-color: #f3f2ed;
+  --paper-color: #efede6;                   /* 還沒畫之前，框裡那張空白紙的顏色 */
   --bevel-ratio: 0.11;                      /* 紙卡切口的寬度（佔畫框粗細的比例） */
   --frame-color: #0c0c0c;
   --frame-ratio: 0.022;
@@ -71,7 +72,7 @@ body {
   border-color: #cfccc3 #fffefa #fffefa #cfccc3;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, .07), inset calc(var(--u) * .08) calc(var(--u) * .1) calc(var(--u) * .2) rgba(0, 0, 0, .30), inset 1px 1px 0 rgba(0, 0, 0, .18);
 }
-#art { position: absolute; overflow: hidden; background: #eee; }
+#art { position: absolute; overflow: hidden; background: var(--paper-color); }
 /* 光影：最上層，multiply，蓋住牆、框、留白、作品；填滿視窗，不跟作品縮放；不擋滑鼠 */
 #light { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; mix-blend-mode: multiply; display: block; }
 #art iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; opacity: 0; transition: opacity .6s ease; }
@@ -156,6 +157,8 @@ body {
     bevel.style.left = bevel.style.top = (p - bv) + 'px'; bevel.style.width = (w + 2 * bv) + 'px'; bevel.style.height = (h + 2 * bv) + 'px'; bevel.style.borderWidth = bv + 'px';
     if (window.__viewLight) window.__viewLight.resize();
   }
+  // 一打開就先掛一個正方形的畫框、紙卡和空白的紙；開始畫的時候再換成那一張的比例
+  size = { w: 900, h: 900 }; frame.classList.add('on'); layout();
   addEventListener('resize', layout);
   addEventListener('orientationchange', layout);
 
@@ -283,7 +286,7 @@ body {
   // ── 光影：樹影搖晃（WebGL，半解析度，multiply 蓋住整個畫面）──────────────────
   // SPEED 晃動速度、BLUR 模糊（0–1）、STR 影子濃淡（0–1）、ANG 光的角度（度）、FADE 畫作上的影子比牆上淡多少、
   // LIFT 畫作上的影子往右下偏幾個像素（像畫紙微微浮在留白上；0＝不偏）
-  const VIEW_VER = '2026-12-15 r34';      // 這一頁的版本，?debug=1 會顯示；改頁面時跟 sw.js 的 CACHE_VERSION 一起改
+  const VIEW_VER = '2026-12-15 r35';      // 這一頁的版本，?debug=1 會顯示；改頁面時跟 sw.js 的 CACHE_VERSION 一起改
   const INFO = { webgl: '還沒開始 not started', shader: '', renderer: '', highp: '', reduce: false, forced: false };
   const LIGHT = { SPEED: 0.12, BLUR: 0.55, STR: 0.30, ANG: -28, FADE: 0.15, LIFT: 2.5, SCALE: 0.5 };
   (function light() {
