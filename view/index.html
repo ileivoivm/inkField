@@ -19,6 +19,7 @@
   --view-bg-size: cover;
   --view-bg-position: center;
   --view-light-image: url("close-up-paper-texture-detail.jpg");
+  --work-scale: 0.9;                        /* 作品連留白、畫框在視窗裡的整體大小（1＝放到最滿） */
   --mat-ratio: 0.083333;                    /* 1/12 */
   --mat-color: #f6f5f1;
   --frame-color: #0c0c0c;
@@ -99,7 +100,8 @@ body {
     const availW = Math.max(40, box.width - 2 * m), availH = Math.max(40, box.height - 2 * m);
     const t0 = Math.min(size.w, size.h) * ratio;                       // 畫框粗細（作品的像素單位）
     const m0 = size.w * (isFinite(mr) ? mr : 1 / 12);                  // 留白寬度＝作品寬的 1/12，四邊一樣
-    const s = Math.min(availW / (size.w + 2 * (m0 + t0)), availH / (size.h + 2 * (m0 + t0)));
+    const ws = parseFloat(cs.getPropertyValue('--work-scale'));
+    const s = Math.min(availW / (size.w + 2 * (m0 + t0)), availH / (size.h + 2 * (m0 + t0))) * (ws > 0 && ws <= 1 ? ws : 1);
     const w = Math.floor(size.w * s), h = Math.floor(size.h * s), t = Math.max(2, Math.round(t0 * s)), p = Math.round(m0 * s);
     frame.style.width = (w + 2 * (p + t)) + 'px'; frame.style.height = (h + 2 * (p + t)) + 'px';
     mat.style.left = mat.style.top = t + 'px'; mat.style.width = (w + 2 * p) + 'px'; mat.style.height = (h + 2 * p) + 'px';
