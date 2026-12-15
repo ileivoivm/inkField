@@ -1,6 +1,6 @@
 // InkField Service Worker — cache-first，離線可用
 // 自動產生，請勿手改。改 CACHE_VERSION 強制 client 重抓。
-const CACHE_VERSION = 'v28';
+const CACHE_VERSION = 'v29';
 const CACHE_NAME = 'inkfield-' + CACHE_VERSION;
 
 const ASSETS = [
@@ -168,12 +168,14 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  const isGallery = url.pathname.includes('/gallery/');
+  const isView = url.pathname.includes('/view/');
+  const isGallery = url.pathname.includes('/gallery/') || isView;
 
   if (isGallery) {
-    // gallery/ → network-first：永遠拿最新，離線才 fallback cache
+    // gallery/、view/ → network-first：永遠拿最新，離線才 fallback cache
+    // view/ 另外跳過瀏覽器自己的快取（GitHub Pages 會讓它留 10 分鐘），改版後重新整理一次就是新的
     event.respondWith(
-      fetch(event.request).then(response => {
+      (isView ? fetch(event.request.url, { cache: 'no-cache' }) : fetch(event.request)).then(response => {
         if (response && response.status === 200 && response.type === 'basic') {
           const clone = response.clone();
           caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));

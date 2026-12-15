@@ -13,6 +13,8 @@
                    (1) --view-light-image：靜態的光影圖，帶紙的質感，讓紙面看起來有紋路；
                    (2) 程式畫的樹影（最下面的 shader），會慢慢搖。速度、模糊、濃淡、角度在最下面的 LIGHT 設定。
                    網址加 ?light=0 兩層都關掉。
+   診斷 debug:     網址加 ?debug=1，左上角顯示樹影有沒有在跑、為什麼沒跑（WebGL、減少動態、快取版本）。
+                   網址加 ?motion=1：系統開了「減少動態」也照樣讓樹影動。
    留白 mat:       --mat-ratio：作品四周白色留白的寬度（佔作品寬的比例），--mat-color 顏色。
    畫框 frame:     --frame-color 顏色，--frame-ratio 粗細（佔作品短邊的比例）。 */
 :root {
@@ -84,6 +86,7 @@ body {
 #paint:focus-visible { outline: 2px solid #1b1b1a; outline-offset: 3px; }
 #paint:disabled { opacity: .5; cursor: default; }
 /* 準備中：畫面中間一筆慢慢畫出來的墨圈和進度；準備好就淡出 */
+#debug { position: fixed; left: 8px; top: 8px; z-index: 9; max-width: min(92vw, 560px); padding: 8px 10px; background: rgba(0, 0, 0, .82); color: #e8ffe8; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-all; pointer-events: none; }
 #loading {
   position: fixed; left: 50%; top: calc((100% - var(--button-space)) / 2); transform: translate(-50%, -50%); z-index: 7;
   width: 168px; height: 168px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
@@ -240,13 +243,16 @@ body {
   }
   btn.addEventListener('click', paint);
 
+
   // ── 光影：樹影搖晃（WebGL，半解析度，multiply 蓋住整個畫面）──────────────────
   // SPEED 晃動速度、BLUR 模糊（0–1）、STR 影子濃淡（0–1）、ANG 光的角度（度）、FADE 畫作上的影子比牆上淡多少、
   // LIFT 畫作上的影子往右下偏幾個像素（像畫紙微微浮在留白上；0＝不偏）
+  const VIEW_VER = '2026-12-15 r29';      // 這一頁的版本，?debug=1 會顯示；改頁面時跟 sw.js 的 CACHE_VERSION 一起改
+  const INFO = { webgl: '還沒開始 not started', shader: '', renderer: '', highp: '', reduce: false, forced: false };
   const LIGHT = { SPEED: 0.4, BLUR: 0.55, STR: 0.30, ANG: -28, FADE: 0.15, LIFT: 2.5, SCALE: 0.5 };
   (function light() {
     const cv = $('light');
-    if (cv.style.display === 'none') return;
+    if (cv.style.display === 'none') { INFO.webgl = '關掉了 off (?light=0)'; return; }
     const NOISE = `
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -293,16 +299,23 @@ void main(){
     let gl, U = {}, pr;
     try {
       gl = cv.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'low-power' });
-      if (!gl) throw new Error('no WebGL');
+      if (!gl) throw new Error('getContext("webgl") 回傳 null');
+      INFO.webgl = '有 ok';
+      try { const hp = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT); INFO.highp = hp ? String(hp.precision) : '?'; const ext = gl.getExtension('WEBGL_debug_renderer_info'); INFO.renderer = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); } catch (e) {}
       const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
       pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr);
       if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
       gl.useProgram(pr);
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
       const loc = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    } catch (e) { console.warn('[view] 光影改用靜態圖 static light:', e && e.message); cv.style.display = 'none'; return; }
+    } catch (e) { console.warn('[view] 樹影沒有啟動 tree shadow not started:', e && e.message); if (!gl) INFO.webgl = '沒有 none'; INFO.shader = '失敗 failed: ' + (e && e.message); cv.style.display = 'none'; return; }
+    INFO.shader = '編譯成功 compiled';
+    cv.addEventListener('webglcontextlost', () => { INFO.webgl = 'context lost（畫面會停住）'; });
     const u = n => U[n] || (U[n] = gl.getUniformLocation(pr, n));
-    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    const mq = matchMedia('(prefers-reduced-motion: reduce)');
+    let force = false; try { force = new URLSearchParams(location.search).get('motion') === '1'; } catch (e) {}
+    const still = { get matches() { return mq.matches && !force; } };       // ?motion=1：系統開了「減少動態」也照樣動
+    INFO.forced = force; Object.defineProperty(INFO, 'reduce', { get: () => mq.matches });
     // t：樹影自己的時間（秒 × SPEED），只照真實經過的時間走，和螢幕刷新率無關。g：風的強弱對 t 的累積
     const T0 = 20, gustAt = x => 0.55 + 0.45 * Math.sin(x * 0.21) * Math.sin(x * 0.34 + 1.3), TAU = Math.PI * 2;
     let t = T0, g = T0 * gustAt(T0), last = 0, rect = [0, 0, 0, 0], frames = 0;
@@ -332,6 +345,39 @@ void main(){
     addEventListener('resize', resize); resize(); draw(); requestAnimationFrame(tick);
   })();
   // auto-paint.js 載入模型時會找 #auto-paint-btn 改字；這一頁沒有那顆按鈕，所以不受影響
+
+  // ── 診斷：網址加 ?debug=1，左上角顯示樹影的狀態（哪一台機器不動，打開就知道是哪個原因）──
+  (function debug() {
+    let on = false; try { on = new URLSearchParams(location.search).get('debug') === '1'; } catch (e) {}
+    if (!on) return;
+    const el = document.createElement('div'); el.id = 'debug'; document.body.appendChild(el);
+    let sw = '查詢中…', keys = '查詢中…', lastT = null, lastF = 0, lastAt = performance.now(), moving = '—', fps = '—';
+    try {
+      sw = !('serviceWorker' in navigator) ? '瀏覽器不支援' : navigator.serviceWorker.controller ? '有在管這一頁 controlling' : '沒有在管這一頁 none';
+      if (window.caches) caches.keys().then(k => { keys = k.length ? k.join(', ') : '（沒有）'; }).catch(e => { keys = '讀不到 ' + e.message; }); else keys = '瀏覽器不支援';
+    } catch (e) { sw = keys = '讀不到'; }
+    function show() {
+      const L = window.__viewLight, now = performance.now();
+      if (L) { const s = L.state; if (lastT !== null) { moving = s.t > lastT ? '有在增加 yes' : '沒有增加 NO'; fps = ((L.frames - lastF) * 1000 / (now - lastAt)).toFixed(0); } lastT = s.t; lastF = L.frames; lastAt = now; }
+      const cv = $('light');
+      el.textContent = [
+        '頁面版本 page      ' + VIEW_VER,
+        'WebGL              ' + INFO.webgl,
+        'shader             ' + (INFO.shader || '—'),
+        '顯示卡 renderer    ' + (INFO.renderer || '—'),
+        'highp 精度         ' + (INFO.highp || '—'),
+        '減少動態 reduce    ' + (INFO.reduce ? '開著 ON' + (INFO.forced ? '（?motion=1：照樣動）' : ' → 樹影停住不動') : '沒開 off'),
+        '樹影時間 t         ' + (L ? L.state.t + '   ' + moving : '（樹影沒有啟動）'),
+        '樹影每秒畫幾次     ' + fps,
+        '速度 SPEED         ' + LIGHT.SPEED,
+        '光影畫布           ' + cv.width + '×' + cv.height + (cv.style.display === 'none' ? '（隱藏）' : '') + '   dpr ' + (window.devicePixelRatio || 1),
+        'service worker     ' + sw,
+        '快取 caches        ' + keys,
+        navigator.userAgent,
+      ].join('\n');
+    }
+    show(); setInterval(show, 1000);
+  })();
 })();
 </script>
 </body>
