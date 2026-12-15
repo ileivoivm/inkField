@@ -5,57 +5,68 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>inkField — 畫一件作品 Paint a Work</title>
 <meta name="description" content="觀賞模式：按一下，學徒自己畫完一整張水墨。Viewing mode: press once and the apprentice paints a whole ink work by itself.">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#cfcfcd">
 <style>
 /* ── 可以換的東西 / things you can change ─────────────────────────────
-   底圖 background image:  把 --view-bg-image 改成 url("bg.jpg")（檔案放在 view/ 資料夾），
-                           或在網址加 ?bg=檔案路徑。Set --view-bg-image to url("bg.jpg"), or add ?bg=path to the URL.
-   畫框 frame:             --frame-color 顏色，--frame-ratio 粗細（佔作品短邊的比例）。 */
+   牆 wall:        --view-bg-image（檔案放在 view/ 資料夾），或在網址加 ?bg=檔案路徑。
+   光影 light:     --view-light-image：蓋在整個畫面最上層、用 multiply 疊上去的光影圖；填滿視窗，不跟作品縮放。
+                   設成 none 或網址加 ?light=0 就沒有光影。
+   留白 mat:       --mat-ratio：作品四周白色留白的寬度（佔作品寬的比例），--mat-color 顏色。
+   畫框 frame:     --frame-color 顏色，--frame-ratio 粗細（佔作品短邊的比例）。 */
 :root {
-  --view-bg-color: #000;
-  --view-bg-image: none;
+  --view-bg-color: #cfcfcd;
+  --view-bg-image: url("background-concrete.jpg");
   --view-bg-size: cover;
   --view-bg-position: center;
-  --frame-color: #0a0a0a;
-  --frame-edge: rgba(255, 255, 255, .16);   /* 畫框外緣的一條細線，黑底上才看得到框 */
+  --view-light-image: url("close-up-paper-texture-detail.jpg");
+  --mat-ratio: 0.083333;                    /* 1/12 */
+  --mat-color: #f6f5f1;
+  --frame-color: #0c0c0c;
   --frame-ratio: 0.022;
   --button-space: 84px;                     /* 下面留給按鈕的高度 */
-  --margin: 4vmin;                          /* 畫框和視窗邊緣的距離 */
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
   background: var(--view-bg-color) var(--view-bg-image) var(--view-bg-position) / var(--view-bg-size) no-repeat fixed;
-  color: #e9e6df; overflow: hidden;
+  color: #1b1b1a; overflow: hidden;
   font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
   -webkit-tap-highlight-color: transparent;
 }
 #stage { position: fixed; inset: 0 0 var(--button-space) 0; display: flex; align-items: center; justify-content: center; }
-/* 畫框：黑、細、沒有花紋；大小由下面的程式照作品比例和視窗算，跟作品一起縮放 */
+/* 畫框：黑、細、沒有花紋；裡面一圈白色留白，再裡面才是作品。大小由下面的程式照作品比例和視窗算，一起縮放 */
 #frame {
   position: relative; display: none; flex: none; background: var(--frame-color);
-  box-shadow: 0 0 0 1px var(--frame-edge), 0 18px 60px rgba(0, 0, 0, .55);
+  /* 左上邊緣一點反光、右下邊緣暗一點；框在牆上的投影很淡 */
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, .22), inset -1px -1px 0 rgba(0, 0, 0, .6), 2px 3px 10px rgba(0, 0, 0, .13);
 }
 #frame.on { display: block; }
-#art { position: absolute; overflow: hidden; background: #111; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .5); }
+#mat { position: absolute; background: var(--mat-color); box-shadow: inset 1px 1px 2px rgba(0, 0, 0, .28); }   /* 框的內緣在留白上的一點影子 */
+#art { position: absolute; overflow: hidden; background: #eee; }
+/* 光影：最上層，multiply，蓋住牆、框、留白、作品；填滿視窗，不跟作品縮放；不擋滑鼠 */
+#light {
+  position: fixed; inset: 0; z-index: 5; pointer-events: none; mix-blend-mode: multiply;
+  background: var(--view-light-image) center / cover no-repeat;
+}
 #art iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; opacity: 0; transition: opacity .6s ease; }
 #art iframe.show { opacity: 1; }
-#bar { position: fixed; left: 0; right: 0; bottom: 0; height: var(--button-space); display: flex; align-items: center; justify-content: center; padding-bottom: env(safe-area-inset-bottom); }
+#bar { position: fixed; left: 0; right: 0; bottom: 0; height: var(--button-space); display: flex; align-items: center; justify-content: center; padding-bottom: env(safe-area-inset-bottom); z-index: 6; }
 #paint {
-  font: inherit; font-size: 15px; letter-spacing: .08em; color: #e9e6df; background: rgba(0, 0, 0, .55);
-  border: 1px solid rgba(233, 230, 223, .55); border-radius: 0; min-height: 44px; padding: 10px 26px; cursor: pointer;
+  font: inherit; font-size: 15px; letter-spacing: .08em; color: #1b1b1a; background: rgba(255, 255, 255, .5);
+  border: 1px solid rgba(27, 27, 26, .7); border-radius: 0; min-height: 44px; padding: 10px 26px; cursor: pointer;
   transition: background .2s, color .2s, opacity .2s;
 }
-#paint:hover:not(:disabled) { background: #e9e6df; color: #000; }
-#paint:focus-visible { outline: 2px solid #e9e6df; outline-offset: 3px; }
-#paint:disabled { opacity: .45; cursor: default; }
+#paint:hover:not(:disabled) { background: #1b1b1a; color: #f6f5f1; }
+#paint:focus-visible { outline: 2px solid #1b1b1a; outline-offset: 3px; }
+#paint:disabled { opacity: .5; cursor: default; }
 @media (prefers-reduced-motion: reduce) { #art iframe, #paint { transition: none; } }
 </style>
 </head>
 <body>
 <main id="stage" aria-live="polite">
-  <div id="frame"><div id="art"></div></div>
+  <div id="frame"><div id="mat"><div id="art"></div></div></div>
 </main>
+<div id="light" aria-hidden="true"></div>
 <div id="bar"><button id="paint" type="button">畫一件作品 Paint a Work</button></div>
 
 <script src="../apprentice/auto-paint.js?v=2"></script>
@@ -67,25 +78,32 @@ body {
 // 舊的那張留到新的準備好才換掉。
 (function () {
   const $ = id => document.getElementById(id);
-  const frame = $('frame'), art = $('art'), btn = $('paint'), stage = $('stage');
+  const frame = $('frame'), mat = $('mat'), art = $('art'), btn = $('paint'), stage = $('stage');
   const ENGINE = '../index.html';
   const LABEL = '畫一件作品 Paint a Work', LOADING = '準備中 Preparing…', FAILED = '沒有成功，再按一次 Failed — press again';
   let size = null, busy = false, current = null;
 
   // 底圖：?bg=路徑（相對這一頁）或 CSS 變數 --view-bg-image
-  try { const bg = new URLSearchParams(location.search).get('bg'); if (bg && /^[\w./%-]+$/.test(bg)) document.documentElement.style.setProperty('--view-bg-image', 'url("' + bg + '")'); } catch (e) {}
+  try {
+    const q = new URLSearchParams(location.search), bg = q.get('bg');
+    if (bg && /^[\w./%-]+$/.test(bg)) document.documentElement.style.setProperty('--view-bg-image', 'url("' + bg + '")');
+    if (q.get('light') === '0') $('light').style.display = 'none';       // ?light=0：不要光影
+  } catch (e) {}
 
   // 畫框＋作品整個放進視窗：等比縮放、置中；視窗改大小時重算
   function layout() {
     if (!size) return;
-    const cs = getComputedStyle(document.documentElement), ratio = parseFloat(cs.getPropertyValue('--frame-ratio')) || 0.022;
+    const cs = getComputedStyle(document.documentElement);
+    const ratio = parseFloat(cs.getPropertyValue('--frame-ratio')) || 0.022, mr = parseFloat(cs.getPropertyValue('--mat-ratio')); 
     const box = stage.getBoundingClientRect(), m = Math.min(innerWidth, innerHeight) * 0.04;
     const availW = Math.max(40, box.width - 2 * m), availH = Math.max(40, box.height - 2 * m);
     const t0 = Math.min(size.w, size.h) * ratio;                       // 畫框粗細（作品的像素單位）
-    const s = Math.min(availW / (size.w + 2 * t0), availH / (size.h + 2 * t0));
-    const w = Math.floor(size.w * s), h = Math.floor(size.h * s), t = Math.max(2, Math.round(t0 * s));
-    frame.style.width = (w + 2 * t) + 'px'; frame.style.height = (h + 2 * t) + 'px';
-    art.style.left = art.style.top = t + 'px'; art.style.width = w + 'px'; art.style.height = h + 'px';
+    const m0 = size.w * (isFinite(mr) ? mr : 1 / 12);                  // 留白寬度＝作品寬的 1/12，四邊一樣
+    const s = Math.min(availW / (size.w + 2 * (m0 + t0)), availH / (size.h + 2 * (m0 + t0)));
+    const w = Math.floor(size.w * s), h = Math.floor(size.h * s), t = Math.max(2, Math.round(t0 * s)), p = Math.round(m0 * s);
+    frame.style.width = (w + 2 * (p + t)) + 'px'; frame.style.height = (h + 2 * (p + t)) + 'px';
+    mat.style.left = mat.style.top = t + 'px'; mat.style.width = (w + 2 * p) + 'px'; mat.style.height = (h + 2 * p) + 'px';
+    art.style.left = art.style.top = p + 'px'; art.style.width = w + 'px'; art.style.height = h + 'px';
   }
   addEventListener('resize', layout);
   addEventListener('orientationchange', layout);
