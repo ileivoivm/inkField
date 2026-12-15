@@ -243,7 +243,7 @@ body {
   // ── 光影：樹影搖晃（WebGL，半解析度，multiply 蓋住整個畫面）──────────────────
   // SPEED 晃動速度、BLUR 模糊（0–1）、STR 影子濃淡（0–1）、ANG 光的角度（度）、FADE 畫作上的影子比牆上淡多少、
   // LIFT 畫作上的影子往右下偏幾個像素（像畫紙微微浮在留白上；0＝不偏）
-  const LIGHT = { SPEED: 0.6, BLUR: 0.55, STR: 0.30, ANG: -28, FADE: 0.15, LIFT: 2.5, SCALE: 0.5 };
+  const LIGHT = { SPEED: 0.4, BLUR: 0.55, STR: 0.30, ANG: -28, FADE: 0.15, LIFT: 2.5, SCALE: 0.5 };
   (function light() {
     const cv = $('light');
     if (cv.style.display === 'none') return;
