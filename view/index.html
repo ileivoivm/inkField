@@ -9,9 +9,10 @@
 <style>
 /* ── 可以換的東西 / things you can change ─────────────────────────────
    牆 wall:        --view-bg-image（檔案放在 view/ 資料夾），或在網址加 ?bg=檔案路徑。
-   光影 light:     樹影是程式畫的（最下面的 shader），會慢慢搖；用 multiply 蓋在整個畫面最上層，填滿視窗，不跟作品縮放。
-                   速度、模糊、濃淡、角度在最下面的 LIGHT 設定。網址加 ?light=0 就沒有光影。
-                   瀏覽器沒有 WebGL 時改用靜態的 --view-light-image。
+   光影 light:     兩層，都用 multiply 蓋在整個畫面最上層、填滿視窗、不跟作品縮放：
+                   (1) --view-light-image：靜態的光影圖，帶紙的質感，讓紙面看起來有紋路；
+                   (2) 程式畫的樹影（最下面的 shader），會慢慢搖。速度、模糊、濃淡、角度在最下面的 LIGHT 設定。
+                   網址加 ?light=0 兩層都關掉。
    留白 mat:       --mat-ratio：作品四周白色留白的寬度（佔作品寬的比例），--mat-color 顏色。
    畫框 frame:     --frame-color 顏色，--frame-ratio 粗細（佔作品短邊的比例）。 */
 :root {
@@ -23,6 +24,7 @@
   --work-scale: 0.9;                        /* 作品連留白、畫框在視窗裡的整體大小（1＝放到最滿） */
   --mat-ratio: 0.083333;                    /* 1/12 */
   --mat-color: #f3f2ed;
+  --bevel-ratio: 0.11;                      /* 紙卡切口的寬度（佔畫框粗細的比例） */
   --frame-color: #0c0c0c;
   --frame-ratio: 0.022;
   --button-space: 84px;                     /* 下面留給按鈕的高度 */
@@ -52,14 +54,26 @@ body {
     calc(var(--u) * 2) calc(var(--u) * 3) calc(var(--u) * 5.5) rgba(0, 0, 0, .14);
 }
 #frame.on { display: block; }
-/* 留白；框的內緣在留白左上投一點影子。畫紙看起來像另一張紙貼在留白上，是樹影在畫心裡外濃淡不同做出來的（見 LIGHT.FADE） */
-#mat { position: absolute; background: var(--mat-color); box-shadow: inset calc(var(--u) * .22) calc(var(--u) * .32) calc(var(--u) * .6) rgba(0, 0, 0, .22), inset 1px 1px 1px rgba(0, 0, 0, .22); }
+/* 留白是一張紙卡：表面由左上往右下一點光澤；框的內緣在紙卡左上投一點影子 */
+#mat {
+  position: absolute;
+  background: linear-gradient(135deg, rgba(255, 255, 255, .85) 0%, rgba(255, 255, 255, .25) 30%, rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, .045) 100%), var(--mat-color);
+  box-shadow: inset calc(var(--u) * .22) calc(var(--u) * .32) calc(var(--u) * .6) rgba(0, 0, 0, .24), inset 1px 1px 1px rgba(0, 0, 0, .25);
+}
+/* 紙卡的厚度：開窗的切口是一圈斜面。光從左上來，所以下邊和右邊的斜面亮、上邊和左邊的斜面暗，
+   上、左切口再往作品上投一條細影子。寬度由程式照畫框粗細設定（--bevel-ratio），跟作品一起縮放 */
+#bevel {
+  position: absolute; z-index: 3; pointer-events: none; box-sizing: border-box; border-style: solid; border-width: 1px;
+  border-color: #cfccc3 #fffefa #fffefa #cfccc3;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .07), inset calc(var(--u) * .08) calc(var(--u) * .1) calc(var(--u) * .2) rgba(0, 0, 0, .30), inset 1px 1px 0 rgba(0, 0, 0, .18);
+}
 #art { position: absolute; overflow: hidden; background: #eee; }
 /* 光影：最上層，multiply，蓋住牆、框、留白、作品；填滿視窗，不跟作品縮放；不擋滑鼠 */
 #light { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; mix-blend-mode: multiply; display: block; }
 #art iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; opacity: 0; transition: opacity .6s ease; }
 #art iframe.show { opacity: 1; }
-#light.static { background: var(--view-light-image) center / cover no-repeat; }
+/* 原本的光影圖：留著，它帶紙的質感，讓紙面看起來有紋路；一樣 multiply 蓋住整個畫面，在樹影下面一層 */
+#grain { position: fixed; inset: 0; z-index: 4; pointer-events: none; mix-blend-mode: multiply; background: var(--view-light-image) center / cover no-repeat; }
 #bar { position: fixed; left: 0; right: 0; bottom: 0; height: var(--button-space); display: flex; align-items: center; justify-content: center; padding-bottom: env(safe-area-inset-bottom); z-index: 6; }
 #paint {
   font: inherit; font-size: 15px; letter-spacing: .08em; color: #1b1b1a; background: rgba(255, 255, 255, .5);
@@ -84,8 +98,9 @@ body {
 </head>
 <body>
 <main id="stage" aria-live="polite">
-  <div id="frame"><div id="mat"><div id="art"></div></div></div>
+  <div id="frame"><div id="mat"><div id="art"></div><div id="bevel"></div></div></div>
 </main>
+<div id="grain" aria-hidden="true"></div>
 <canvas id="light" aria-hidden="true"></canvas>
 <div id="loading" role="status" aria-live="polite"><canvas aria-hidden="true"></canvas><span>準備中 Preparing</span><b id="loading-pct">0%</b></div>
 <div id="bar"><button id="paint" type="button">畫一件作品 Paint a Work</button></div>
@@ -99,7 +114,7 @@ body {
 // 舊的那張留到新的準備好才換掉。
 (function () {
   const $ = id => document.getElementById(id);
-  const frame = $('frame'), mat = $('mat'), art = $('art'), btn = $('paint'), stage = $('stage');
+  const frame = $('frame'), mat = $('mat'), art = $('art'), bevel = $('bevel'), btn = $('paint'), stage = $('stage');
   const ENGINE = '../index.html';
   const LABEL = '畫一件作品 Paint a Work', LOADING = '準備中 Preparing…', FAILED = '沒有成功，再按一次 Failed — press again';
   let size = null, busy = false, current = null;
@@ -108,7 +123,7 @@ body {
   try {
     const q = new URLSearchParams(location.search), bg = q.get('bg');
     if (bg && /^[\w./%-]+$/.test(bg)) document.documentElement.style.setProperty('--view-bg-image', 'url("' + bg + '")');
-    if (q.get('light') === '0') $('light').style.display = 'none';       // ?light=0：不要光影
+    if (q.get('light') === '0') { $('light').style.display = 'none'; $('grain').style.display = 'none'; }       // ?light=0：不要光影
   } catch (e) {}
 
   // 畫框＋作品整個放進視窗：等比縮放、置中；視窗改大小時重算
@@ -127,6 +142,8 @@ body {
     frame.style.setProperty('--u', t + 'px');
     mat.style.left = mat.style.top = t + 'px'; mat.style.width = (w + 2 * p) + 'px'; mat.style.height = (h + 2 * p) + 'px';
     art.style.left = art.style.top = p + 'px'; art.style.width = w + 'px'; art.style.height = h + 'px';
+    const br = parseFloat(cs.getPropertyValue('--bevel-ratio')), bv = Math.max(1, Math.round(t * (br >= 0 ? br : 0.11)));   // 紙卡切口的寬度
+    bevel.style.left = bevel.style.top = (p - bv) + 'px'; bevel.style.width = (w + 2 * bv) + 'px'; bevel.style.height = (h + 2 * bv) + 'px'; bevel.style.borderWidth = bv + 'px';
     if (window.__viewLight) window.__viewLight.resize();
   }
   addEventListener('resize', layout);
@@ -226,7 +243,7 @@ body {
   // ── 光影：樹影搖晃（WebGL，半解析度，multiply 蓋住整個畫面）──────────────────
   // SPEED 晃動速度、BLUR 模糊（0–1）、STR 影子濃淡（0–1）、ANG 光的角度（度）、FADE 畫作上的影子比牆上淡多少、
   // LIFT 畫作上的影子往右下偏幾個像素（像畫紙微微浮在留白上；0＝不偏）
-  const LIGHT = { SPEED: 0.35, BLUR: 0.55, STR: 0.42, ANG: -28, FADE: 0.15, LIFT: 2.5, SCALE: 0.5 };
+  const LIGHT = { SPEED: 0.35, BLUR: 0.55, STR: 0.30, ANG: -28, FADE: 0.15, LIFT: 2.5, SCALE: 0.5 };
   (function light() {
     const cv = $('light');
     if (cv.style.display === 'none') return;
@@ -281,7 +298,7 @@ void main(){
       gl.useProgram(pr);
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
       const loc = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    } catch (e) { console.warn('[view] 光影改用靜態圖 static light:', e && e.message); cv.classList.add('static'); return; }
+    } catch (e) { console.warn('[view] 光影改用靜態圖 static light:', e && e.message); cv.style.display = 'none'; return; }
     const u = n => U[n] || (U[n] = gl.getUniformLocation(pr, n));
     const still = matchMedia('(prefers-reduced-motion: reduce)');
     let t = 0, last = 0, rect = [0, 0, 0, 0], frames = 0;
