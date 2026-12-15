@@ -16,6 +16,7 @@ inkField 是一套以 WebGL / p5.js 構建的數位水墨繪畫系統。它將�
 
 **觀看：** https://ileivoivm.github.io/inkField/#1
 **繪畫：** https://ileivoivm.github.io/inkField/?_artist:1
+**觀賞模式（學徒畫一件裝框的作品）：** https://ileivoivm.github.io/inkField/view/
 
 ---
 
