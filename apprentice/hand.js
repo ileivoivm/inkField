@@ -12,7 +12,9 @@
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const cat = (...a) => { const n = a.reduce((s, v) => s + v.length, 0), o = new Float32Array(n); let p = 0; for (const v of a) { o.set(v, p); p += v.length; } return o; };
   const onehot = (i, n) => { const o = new Float32Array(n); if (i >= 0) o[i] = 1; return o; };
-  const pickCat = lo => { let m = -Infinity; for (const v of lo) m = Math.max(m, v); let s = 0; const e = Array.from(lo, v => { const x = Math.exp(v - m); s += x; return x; }); let u = Math.random() * s; for (let k = 0; k < e.length; k++) { u -= e[k]; if (u <= 0) return k; } return e.length - 1; };
+  // inkField 觀賞頁的「瘋狂」滑桿：window.INK_WILD = { temp, ztemp, bg }；沒設時下面三處都和原本一樣
+  const WILD = k => (root.INK_WILD && root.INK_WILD[k]) || 1;
+  const pickCat = lo => { const T = WILD('temp'); let m = -Infinity; for (const v of lo) m = Math.max(m, v); let s = 0; const e = Array.from(lo, v => { const x = Math.exp((v - m) / T); s += x; return x; }); let u = Math.random() * s; for (let k = 0; k < e.length; k++) { u -= e[k]; if (u <= 0) return k; } return e.length - 1; };
   // 停筆的文字：中文在這裡，英文在 i18n/i18n.js 的 COMMON.en（hand.*、auto.*）。
   const ZH = { 'hand.learned': '第 {n} 筆畫完，覺得可以停了（停的機率 {p}%）', 'auto.enough': '畫面夠了', 'auto.maxed': '畫到 {n} 筆，收尾' };
   const T = (k, v = {}) => root.I18N && root.I18N.lang === 'en' ? root.I18N.t(k, v) : ZH[k].replace(/\{(\w+)\}/g, (m, x) => v[x]);
@@ -112,7 +114,7 @@
       for (let q = 0; q < C; q++) for (let k = q * GG; k < (q + 1) * GG; k++) h[k] += g[q];
       const hh = conv(h, Ls.c5, 1, true), o = conv(hh, Ls.out, 1, false);
       const v = lin(Ls.h2, lin(Ls.h1, t.z, true), false);
-      const P = [0, 1].map(hd => { const p = new Float32Array(GG); let m = -Infinity; for (let k = 0; k < GG; k++) { p[k] = c.mask[k] < .5 ? -1e4 : o[hd * GG + k] * KN.stemp; m = Math.max(m, p[k]); } let s = 0; for (let k = 0; k < GG; k++) { p[k] = Math.exp(p[k] - m); s += p[k]; } for (let k = 0; k < GG; k++) p[k] /= s; return p; });
+      const P = [0, 1].map(hd => { const p = new Float32Array(GG); let m = -Infinity; for (let k = 0; k < GG; k++) { p[k] = c.mask[k] < .5 ? -1e4 : o[hd * GG + k] * KN.stemp / WILD('temp'); m = Math.max(m, p[k]); } let s = 0; for (let k = 0; k < GG; k++) { p[k] = Math.exp(p[k] - m); s += p[k]; } for (let k = 0; k < GG; k++) p[k] /= s; return p; });
       return { pc: sig(pl), o, hh, P, mu: [0, 1].map(hd => Array.from({ length: TD }, (_, j) => v[2 * TD * hd + j])), ls: [0, 1].map(hd => Array.from({ length: TD }, (_, j) => clamp(v[2 * TD * hd + TD + j], -4, 1))) };
     }
     // 19（權重有 cfirst 才用）：先抽這一筆是墨（0）、白筆（1）還是 BG 筆（2），起點加上這一種的加分圖（看紙面特徵、哪裡有墨、深色底）
@@ -121,7 +123,7 @@
     function grpMap(c, r) { const C = Ls.c1.o, x = new Float32Array((C + 2) * GG); x.set(r.hh, 0); x.set(c.ink, C * GG); x.fill(c.bgdark, (C + 1) * GG); const g = conv(x, Ls.og, 1, false); if (Ls.n1) { const nb = conv(conv(c.ink, Ls.n1, 1, true), Ls.n2, 2, false); for (let k = 0; k < g.length; k++) g[k] += nb[k]; }     /* 19n：周圍幾格的墨 */ if (HW.gink0) g.fill(0, 0, GG); return g; }     // 19c3：墨筆不加分
     function grpP(c, r, hd, grp) {
       const gm = grpMap(c, r), p = new Float32Array(GG); let m = -Infinity;
-      for (let k = 0; k < GG; k++) { p[k] = c.mask[k] < .5 ? -1e4 : (r.o[hd * GG + k] + gm[grp * GG + k]) * KN.stemp; m = Math.max(m, p[k]); }
+      for (let k = 0; k < GG; k++) { p[k] = c.mask[k] < .5 ? -1e4 : (r.o[hd * GG + k] + gm[grp * GG + k]) * KN.stemp / WILD('temp'); m = Math.max(m, p[k]); }
       const K19 = grp && c.x17 && c.x17.on.ink19 && root.C19K ? root.C19K[grp - 1] : 0;     // 19r：白筆、BG 筆的起點偏向看得見的地方（有墨；白筆另外算深色底），強度在調整批（種子 7）對訓練作品調
       if (K19) for (let k = 0; k < GG; k++) if (!(c.ink[k] > 0 || (grp === 1 && c.bgdark > .5))) p[k] -= K19;
       let s = 0; for (let k = 0; k < GG; k++) { p[k] = Math.exp(p[k] - m); s += p[k]; } for (let k = 0; k < GG; k++) p[k] /= s; return p;
@@ -155,7 +157,7 @@
         const st = [((k % G) + Math.random()) / G * 2 - 1, (Math.floor(k / G) + Math.random()) / G * 2 - 1];
         const nv = KN.vrho ? corr(TD, Math.sqrt(KN.vrho)) : Array.from({ length: TD }, gauss), v = Array.from({ length: TD }, (_, j) => (j ? 0 : lastLog) + r.mu[hd][j] + GVO[j] + Math.exp(clamp(r.ls[hd][j] + GVO[TD + j], -4, 1)) * nv[j]); v[0] = clamp(v[0], -5.6, -2);
         if (KN.boxb) { v[1] += KN.boxb; v[2] += KN.boxb; }
-        const sh = shapeHead(t.z, hd, v), zs = () => Float32Array.from(sh.m, (m, i) => m + Math.exp(sh.l[i]) * gauss() * (opt.ztemp || 1));
+        const sh = shapeHead(t.z, hd, v), zs = () => Float32Array.from(sh.m, (m, i) => m + Math.exp(sh.l[i]) * gauss() * (opt.ztemp || WILD('ztemp')));
         let a = decode(q, zs()), rel = []; for (let j = 0; j < K; j++) rel.push([a[2 * j] - a[0], a[2 * j + 1] - a[1]]);
         if (LONG) {    // 14：照「繞多少」接上幾段（每一段用前一段當上一筆，從前一段的終點接下去），取第一個繞夠的長度
           const full = rel.slice(), ends = [K];
@@ -278,6 +280,7 @@
         }
         c.x17 = { D: D17, on, pal, wb: opt.c17.wb || D17.white.edges.concat([0]).map(() => 0) };
         if (on.bg) bg = pick(D17.bg);
+        if (on.bg && root.INK_WILD && typeof root.INK_WILD.bg === 'function') bg = root.INK_WILD.bg(bg);
         if (bg && bg.length >= 3) c.bgdark = (0.299 * bg[0] + 0.587 * bg[1] + 0.114 * bg[2]) / 255 < .5 ? 1 : 0;
         const ci = PANEL.indexOf('brushColorMode'), V = HW.vocab.brushColorMode;
         if (on.pal && !pal.has(V[s0.vals[ci]])) {     // 第一筆（借來的筆形）的顏色不在調色盤裡就改成黑

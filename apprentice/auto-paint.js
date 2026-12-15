@@ -12,7 +12,7 @@
 (function () {
   'use strict';
   const BASE = (document.currentScript && document.currentScript.src || 'apprentice/auto-paint.js').replace(/[^/]*$/, '');
-  const VER = '2';
+  const VER = '3';
   const FILES = ['duet.js', 'scene.js', 'seq.js', 'phase.js', 'apprentice.js', 'auto-data.js', 'auto.js', 'brush-lib.js', 'brush.js', 'brush-net.js',
     'hand-weights.js', 'hand.js', 'ptex.js', 'c17.js', 'c18.js', 'long-weights.js', 'long.js'];
   // 19v: the 19n weights, drawing the way 18 does, plus two rules for white and BG strokes
@@ -49,13 +49,61 @@
     })().catch(e => { loading = null; throw e; });
     return loading;
   }
+  // ── 瘋狂 Wild（0–1；觀賞頁按 H 出現的滑桿）。0 = 和平常完全一樣。
+  // 越往 1：每個選擇的亂數越大（抽樣溫度）、紙的顏色偏離我的紙、每一筆的粗細和大小亂跳；
+  // 另外每一筆有 wild × 1/10 的機會「完全不像我」：筆刷、顏色、粗細都從所有選項裡亂抽。紙也一樣是 wild × 1/10。
+  // Wild (0–1): 0 is exactly the normal apprentice. Toward 1 every choice is sampled hotter, the paper colour drifts, brush size and
+  // stroke size jump around; and each stroke (and the paper) has a wild × 1-in-10 chance of something Aluan would not do at all.
+  const OFF_STYLE = 0.1;
+  const gs = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+  const cl = (x, a, b) => Math.max(a, Math.min(b, x));
+  function hsl(h, s, l) { const f = n => { const k = (n + h * 12) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); }; return [f(0), f(8), f(4)]; }
+  function wildPaper(w, log) {
+    return bg => {
+      if (!bg || bg.length < 3) return bg;
+      if (Math.random() < OFF_STYLE * w) { log.paper = 'off'; return [0, 1, 2].map(() => Math.floor(Math.random() * 256)); }
+      const lum = (0.299 * bg[0] + 0.587 * bg[1] + 0.114 * bg[2]) / 255;
+      const tint = hsl(Math.random(), 0.25 + 0.6 * Math.random(), cl(lum + gs() * 0.12 * w, 0.04, 0.96)), k = Math.random() * 0.75 * w;
+      log.paper = 'tint';
+      return bg.map((v, i) => Math.round(cl(v + (tint[i] - v) * k, 0, 255)));
+    };
+  }
+  function wildStrokes(work, w, log) {
+    const HW = window.INK_HAND, PANEL = HW.panel, V = HW.vocab, idx = f => PANEL.indexOf(f);
+    const iSize = idx('baseBrushSize'), iSpray = idx('spraySize'), iCol = idx('brushColorMode'), iWhite = idx('whiteBrushMode');
+    const scale = (st, k) => { const o = st.pts[0]; st.pts = st.pts.map(q => [o[0] + (q[0] - o[0]) * k, o[1] + (q[1] - o[1]) * k]); };
+    work.strokes.forEach(st => {
+      const b = st.brush; if (!b || !b.panel) return;
+      const panel = b.panel.slice(), off = Math.random() < OFF_STYLE * w;
+      if (off) {       // 完全不像我：每個面板設定從所有選項裡亂抽，粗細和大小也放開
+        log.off++;
+        ['brushMode', 'brushColorMode', 'useSharpen', 'maxUpdates', 'step', 'step2', 'spring', 'explodeStart', 'explodeEnd'].forEach(f => { const j = idx(f); if (j >= 0) panel[j] = V[f][Math.floor(Math.random() * V[f].length)]; });
+        if (iSize >= 0) panel[iSize] = +cl(Math.exp(Math.log(0.1) + Math.random() * Math.log(100)), 0.1, 10).toFixed(2);
+        if (iSpray >= 0) panel[iSpray] = +cl(Math.exp(Math.log(0.1) + Math.random() * Math.log(300)), 0.1, 30).toFixed(2);
+        if (iWhite >= 0 && iCol >= 0) panel[iWhite] = panel[iCol] === 1;
+        scale(st, cl(Math.exp(gs() * 0.9), 0.2, 4));
+      } else {         // 在我的風格裡放大：粗細、噴點大小、這一筆的大小各自亂跳
+        if (iSize >= 0 && typeof panel[iSize] === 'number') panel[iSize] = +cl(panel[iSize] * Math.exp(gs() * 0.7 * w), 0.1, 10).toFixed(2);
+        if (iSpray >= 0 && typeof panel[iSpray] === 'number') panel[iSpray] = +cl(panel[iSpray] * Math.exp(gs() * 0.5 * w), 0.1, 100).toFixed(2);
+        scale(st, cl(Math.exp(gs() * 0.45 * w), 0.3, 3));
+      }
+      const vals = panel.map((x, j) => { const k = V[PANEL[j]].indexOf(x); return k >= 0 ? k : b.vals[j]; });
+      st.brush = Object.assign({}, b, { panel, vals });
+    });
+  }
   // One whole picture as an inkField recording (does not touch the canvas).
   // size = [width, height] keeps that paper; without it the apprentice picks a paper size itself.
-  async function generate(size) {
+  // go = { wild: 0–1 }（可省略）
+  async function generate(size, go) {
+    const wild = cl(+(go && go.wild) || 0, 0, 1), log = { wild, off: 0, paper: 'mine' };
     const m = await load(), W = window, opt = { max: 200, stretch: 4, stop: 'learned', bias: STOP_BIAS, c17: { data: W.INK_C17, on: ON, wb: WB } };
     if (size && size[0] > 0 && size[1] > 0) { const r = size[0] / size[1]; opt.size = [Math.round(size[0]), Math.round(size[1])]; opt.kind = r > 1.1 ? 'land' : r < 0.9 ? 'port' : 'square'; }
-    const work = m.H.generate(W.INK_AUTO, m.AUTO.makeHoles, opt);
+    let work;
+    if (wild > 0) W.INK_WILD = { temp: 1 + 0.9 * wild, ztemp: 1 + 0.7 * wild, bg: wildPaper(wild, log) };
+    try { work = m.H.generate(W.INK_AUTO, m.AUTO.makeHoles, opt); } finally { delete W.INK_WILD; }
+    if (wild > 0) wildStrokes(work, wild, log);
     const rec = m.BN.toInkField(work, W.INK_BRUSH);
+    if (wild > 0) rec.wild = log;
     rec.originalFileName = 'inkfield-auto-paint.json';
     rec.generatedBy = 'inkField apprentice 19v';
     return { work, rec };
@@ -111,7 +159,7 @@
     }
   }
   window.inkfieldAutoPaint = autoPaint;
-  window.inkfieldAutoPaintGenerate = size => generate(size).then(x => x.rec);
+  window.inkfieldAutoPaintGenerate = (size, go) => generate(size, go).then(x => x.rec);
   function wire() { const b = btn(); if (b && !b.__wired) { b.__wired = true; b.addEventListener('click', async () => { const r = await autoPaint(); if (!r.ok && !r.cancelled) label('Auto Paint failed 失敗：' + r.error, false); }); } }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
 })();

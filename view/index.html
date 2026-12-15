@@ -90,6 +90,12 @@ body {
 #paint:disabled { opacity: .5; cursor: default; }
 /* 準備中：畫面中間一筆慢慢畫出來的墨圈和進度；準備好就淡出 */
 #paint[hidden] { display: none; }
+/* 隱藏功能：按 H 出現的「我 ↔ 瘋狂」滑桿（0 = 平常的我，1 = 喝醉的我），下一張開始生效 */
+#wild { position: fixed; left: 50%; bottom: calc(var(--button-space) + 10px); transform: translateX(-50%); z-index: 7; display: flex; align-items: center; gap: 12px;
+  padding: 10px 16px; background: rgba(246,245,241,.92); color: #1b1b1a; font: 13px/1 system-ui, sans-serif; letter-spacing: .04em; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
+#wild[hidden] { display: none; }
+#wild input { width: min(46vw, 320px); accent-color: #1b1b1a; }
+#wild output { width: 2.6em; text-align: right; font-variant-numeric: tabular-nums; }
 #paint { max-width: 92vw; }
 #debug { position: fixed; left: 8px; top: 8px; z-index: 9; max-width: min(92vw, 560px); padding: 8px 10px; background: rgba(0, 0, 0, .82); color: #e8ffe8; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-all; pointer-events: none; }
 #loading {
@@ -111,9 +117,10 @@ body {
 <div id="grain" aria-hidden="true"></div>
 <canvas id="light" aria-hidden="true"></canvas>
 <div id="loading" role="status" aria-live="polite"><canvas aria-hidden="true"></canvas><span>準備中 Preparing</span><b id="loading-pct">0%</b></div>
+<div id="wild" hidden><span>我 Me</span><input id="wild-range" type="range" min="0" max="1" step="0.01" value="0" aria-label="我 Me ↔ 瘋狂 Wild"><span>瘋狂 Wild</span><output id="wild-out">0.00</output></div>
 <div id="bar"><button id="paint" type="button">畫一件作品 Paint a Work</button></div>
 
-<script src="../apprentice/auto-paint.js?v=3"></script>
+<script src="../apprentice/auto-paint.js?v=4"></script>
 <script>
 'use strict';
 // 觀賞模式 Viewing mode
@@ -126,6 +133,18 @@ body {
   const ENGINE = '../index.html';
   const LABEL = '畫一件作品 Paint a Work', LOADING = '準備中 Preparing…', FAILED = '沒有成功，再按一次 Failed — press again';
   let size = null, busy = false, current = null;
+  // 隱藏功能：按 H 開關滑桿。只有「畫一件作品」用得到（?id= 是播別人畫好的作品，沒有這個功能）
+  const WILD = (() => {
+    const box = document.getElementById('wild'), rng = document.getElementById('wild-range'), out = document.getElementById('wild-out');
+    rng.addEventListener('input', () => { out.textContent = (+rng.value).toFixed(2); });
+    const onKey = e => {
+      if (e.key !== 'h' && e.key !== 'H') return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || WORK_ID) return;
+      e.preventDefault(); e.stopPropagation(); box.hidden = !box.hidden; if (!box.hidden) rng.focus();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return { value: () => +rng.value || 0, onKey };
+  })();
   // 手機：引擎在觀眾模式預設會擋手機（顯示「Please use a tablet or computer」），除非網址帶 _phone:1，表示是觀眾自己按的。
   // 這一頁的作品都是按了按鈕才開始，所以手機一律帶 _phone:1，並用 _pix:1（1 倍像素密度；預設 2 倍，手機的顯示記憶體撐不住）。
   const IS_PHONE = /Mobi|Android|iPhone|iPod/i.test(navigator.userAgent || '') && !/iPad/i.test(navigator.userAgent || '');
@@ -237,7 +256,7 @@ body {
         try { localStorage.setItem(key, JSON.stringify(send)); src = 'local:' + key; }
         catch (e) { src = workPath; }                          // 檔案太大放不進 localStorage：直接給引擎檔案路徑（設定就照作品原本的）
       } else {
-        rec = await window.inkfieldAutoPaintGenerate(); LOAD.set(85);
+        rec = await window.inkfieldAutoPaintGenerate(null, { wild: WILD.value() }); LOAD.set(85);
         // 觀賞用：不顯示引擎的文字記錄、格線、路徑預覽，鏡頭不動
         rec.initialPanelToggles = Object.assign({}, rec.initialPanelToggles, { screenText: false, showGridOverlay: false, showFuturePathPreview: false, doMoving: false });
         localStorage.setItem(key, JSON.stringify(rec)); src = 'local:' + key;
@@ -248,6 +267,7 @@ body {
         const to = setTimeout(() => rej(new Error('engine timeout')), 45000);
         // showStrokeDivider：引擎在畫面底部畫的筆畫分隔線，觀賞時不要（引擎開始播放時會把它設回 true，所以固定成 false）
         f.addEventListener('load', () => { clearTimeout(to); try { Object.defineProperty(f.contentWindow, 'showStrokeDivider', { get: () => false, set: () => {}, configurable: true }); } catch (e) {} strip(f.contentDocument);
+          try { f.contentWindow.addEventListener('keydown', WILD.onKey, true); } catch (e) {}   // 焦點在畫作裡時也收得到 H
           let blocked = false; try { blocked = /Please use a tablet or computer/.test(f.contentDocument.body.textContent || ''); } catch (e) {}
           if (blocked) { const er = new Error('engine blocked this phone'); er.phone = true; rej(er); } else res(); }, { once: true });
         f.src = ENGINE + '?recording=' + encodeURIComponent(src) + '&snapshot=1' + (IS_PHONE ? '&_pix:1_phone:1' : '');   // snapshot=1：畫完停住，不循環
@@ -301,7 +321,7 @@ body {
   // ── 光影：樹影搖晃（WebGL，半解析度，multiply 蓋住整個畫面）──────────────────
   // SPEED 晃動速度、BLUR 模糊（0–1）、STR 影子濃淡（0–1）、ANG 光的角度（度）、FADE 畫作上的影子比牆上淡多少、
   // LIFT 畫作上的影子往右下偏幾個像素（像畫紙微微浮在留白上；0＝不偏）
-  const VIEW_VER = '2026-12-15 r36';      // 這一頁的版本，?debug=1 會顯示；改頁面時跟 sw.js 的 CACHE_VERSION 一起改
+  const VIEW_VER = '2026-12-15 r37';      // 這一頁的版本，?debug=1 會顯示；改頁面時跟 sw.js 的 CACHE_VERSION 一起改
   const INFO = { webgl: '還沒開始 not started', shader: '', renderer: '', highp: '', reduce: false, forced: false };
   const LIGHT = { SPEED: 0.12, BLUR: 0.55, STR: 0.30, ANG: -28, FADE: 0.15, LIFT: 2.5, SCALE: 0.5 };
   (function light() {
