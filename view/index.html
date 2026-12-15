@@ -243,7 +243,7 @@ body {
   // ── 光影：樹影搖晃（WebGL，半解析度，multiply 蓋住整個畫面）──────────────────
   // SPEED 晃動速度、BLUR 模糊（0–1）、STR 影子濃淡（0–1）、ANG 光的角度（度）、FADE 畫作上的影子比牆上淡多少、
   // LIFT 畫作上的影子往右下偏幾個像素（像畫紙微微浮在留白上；0＝不偏）
-  const LIGHT = { SPEED: 0.35, BLUR: 0.55, STR: 0.30, ANG: -28, FADE: 0.15, LIFT: 2.5, SCALE: 0.5 };
+  const LIGHT = { SPEED: 0.6, BLUR: 0.55, STR: 0.30, ANG: -28, FADE: 0.15, LIFT: 2.5, SCALE: 0.5 };
   (function light() {
     const cv = $('light');
     if (cv.style.display === 'none') return;
@@ -257,23 +257,25 @@ float fbm3(vec2 p){float v=0.,a=.5;mat2 r=rot(.6);for(int i=0;i<3;i++){v+=a*vn(p
 `;
     const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}';
     const FS = `precision highp float;
-uniform vec2 R;uniform float T,BLUR,STR,ANG,FADE,OFF;uniform vec4 RECT;${NOISE}
-float leaves(vec2 p,float t,float bl,float detail){
- float gust=.55+.45*sin(t*.21)*sin(t*.34+1.3);
+uniform vec2 R;uniform float BLUR,STR,ANG,FADE,OFF,GUST,G,DRIFT,SEED;uniform vec4 RECT,PH;${NOISE}
+// 時間都在外面（JS，雙精度）算好再傳進來：PH＝四個擺動的相位（已包回 0–2π）、GUST＝風的強弱、
+// G＝風的強弱對時間的累積（葉子的流動用它，不用 t*gust：那樣頁面開越久動得越快）、DRIFT＝遠處樹影的慢漂移
+float leaves(vec2 p,float bl,float detail){
+ float gust=GUST;
  vec2 piv=vec2(-1.1,1.3);
- float sw=(sin(t*.55)*.6+sin(t*1.07+.7)*.4)*.045*gust;
+ float sw=(sin(PH.x)*.6+sin(PH.y+.7)*.4)*.045*gust;
  vec2 q=rot(sw)*(p-piv)+piv;
  q=rot(ANG)*q; q*=vec2(.52,1.35);
  float dens=fbm3(q*.9+vec2(4.1,1.3));
- vec2 w=vec2(fbm3(q*1.9+t*.03*gust),fbm3(q*1.9+5.2-t*.025*gust));
- float sw2=(sin(t*1.3+q.x*3.)+sin(t*1.9+q.y*4.))*.012*gust;
+ vec2 w=vec2(fbm3(q*1.9+G*.03),fbm3(q*1.9+5.2-G*.025));
+ float sw2=(sin(PH.z+q.x*3.)+sin(PH.w+q.y*4.))*.012*gust;
  vec2 r=q+w*.55+vec2(sw2,-sw2*.6);
  float lf=fbm(r*3.6);
- float fl=vn(r*14.+vec2(t*.9,-t*.7)*gust)*detail;
+ float fl=vn(r*14.+vec2(G*.9,-G*.7))*detail;
  float th=.66-dens*.42;
  float b=mix(.015,.16,bl);
  float a=smoothstep(th-b,th+b,lf+fl*.06);
- float far=smoothstep(.45-b*1.6,.62+b*1.6,fbm3(rot(.4)*q*.55+vec2(t*.01,0.)+w*.3));
+ float far=smoothstep(.45-b*1.6,.62+b*1.6,fbm3(rot(.4)*q*.55+vec2(DRIFT,0.)+w*.3));
  float br=1.-smoothstep(.0,.035+b*.5,abs(q.y-.32*fbm3(vec2(q.x*.8,.0))+.05+q.x*.12));
  br*=smoothstep(-.9,.2,q.x);
  return clamp(1.-(1.-a*.95)*(1.-far*.55)*(1.-br*.7),0.,1.);
@@ -282,10 +284,10 @@ void main(){
  vec2 fc=gl_FragCoord.xy;
  float inPaint=step(RECT.x,fc.x)*step(fc.x,RECT.z)*step(RECT.y,fc.y)*step(fc.y,RECT.w);
  vec2 p=(fc+inPaint*vec2(-OFF,OFF)-R*.5)/R.y;
- float sh=leaves(p,T,BLUR,1.);
+ float sh=leaves(p,BLUR,1.);
  float k=STR*sh*(1.-FADE*inPaint);
  vec3 col=vec3(1.)-k*vec3(1.,.975,.93);
- col+= (h21(fc+fract(T))-.5)/255.;
+ col+= (h21(fc+SEED)-.5)/255.;
  gl_FragColor=vec4(col,1.);
 }`;
     let gl, U = {}, pr;
@@ -301,7 +303,9 @@ void main(){
     } catch (e) { console.warn('[view] 光影改用靜態圖 static light:', e && e.message); cv.style.display = 'none'; return; }
     const u = n => U[n] || (U[n] = gl.getUniformLocation(pr, n));
     const still = matchMedia('(prefers-reduced-motion: reduce)');
-    let t = 0, last = 0, rect = [0, 0, 0, 0], frames = 0;
+    // t：樹影自己的時間（秒 × SPEED），只照真實經過的時間走，和螢幕刷新率無關。g：風的強弱對 t 的累積
+    const T0 = 20, gustAt = x => 0.55 + 0.45 * Math.sin(x * 0.21) * Math.sin(x * 0.34 + 1.3), TAU = Math.PI * 2;
+    let t = T0, g = T0 * gustAt(T0), last = 0, rect = [0, 0, 0, 0], frames = 0;
     function resize() {
       const k = LIGHT.SCALE, W = Math.max(2, Math.round(innerWidth * k)), H = Math.max(2, Math.round(innerHeight * k));
       if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
@@ -311,15 +315,20 @@ void main(){
     }
     function draw() {
       gl.viewport(0, 0, cv.width, cv.height);
-      gl.uniform2f(u('R'), cv.width, cv.height); gl.uniform1f(u('T'), t + 20); gl.uniform1f(u('BLUR'), LIGHT.BLUR); gl.uniform1f(u('STR'), LIGHT.STR);
+      gl.uniform2f(u('R'), cv.width, cv.height); gl.uniform1f(u('BLUR'), LIGHT.BLUR);
+      gl.uniform4f(u('PH'), (t * 0.55) % TAU, (t * 1.07) % TAU, (t * 1.3) % TAU, (t * 1.9) % TAU); gl.uniform1f(u('GUST'), gustAt(t)); gl.uniform1f(u('G'), g); gl.uniform1f(u('DRIFT'), t * 0.01); gl.uniform1f(u('SEED'), (t * 7.13) % 1); gl.uniform1f(u('STR'), LIGHT.STR);
       gl.uniform1f(u('ANG'), LIGHT.ANG * Math.PI / 180); gl.uniform1f(u('FADE'), LIGHT.FADE); gl.uniform1f(u('OFF'), LIGHT.LIFT * LIGHT.SCALE); gl.uniform4f(u('RECT'), rect[0], rect[1], rect[2], rect[3]);
       gl.drawArrays(gl.TRIANGLES, 0, 3); frames++;
     }
     function tick(now) {
-      if (!still.matches) { const dt = Math.min(0.1, last ? (now - last) / 1000 : 0); last = now; t += dt * LIGHT.SPEED; draw(); } else last = 0;   // 減少動態：停住不動
+      if (!still.matches) {
+        let dt = last ? (now - last) / 1000 : 0; last = now;
+        if (dt > 1) dt = 0;                                   // 分頁被蓋住、回來時的一大段空檔不算
+        const step = dt * LIGHT.SPEED; g += gustAt(t + step / 2) * step; t += step; draw();
+      } else last = 0;                                        // 系統設了「減少動態」：停住不動
       requestAnimationFrame(tick);
     }
-    window.__viewLight = { resize, get frames() { return frames; }, get rect() { return rect; } };
+    window.__viewLight = { resize, get frames() { return frames; }, get state() { return { t: +t.toFixed(3), g: +g.toFixed(3) }; }, get rect() { return rect; } };
     addEventListener('resize', resize); resize(); draw(); requestAnimationFrame(tick);
   })();
   // auto-paint.js 載入模型時會找 #auto-paint-btn 改字；這一頁沒有那顆按鈕，所以不受影響
