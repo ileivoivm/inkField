@@ -13,6 +13,8 @@
                    (1) --view-light-image：靜態的光影圖，帶紙的質感，讓紙面看起來有紋路；
                    (2) 程式畫的樹影（最下面的 shader），會慢慢搖。速度、模糊、濃淡、角度在最下面的 LIGHT 設定。
                    網址加 ?light=0 兩層都關掉。
+   掛某一件作品:   網址加 ?id=作品編號（藝廊 gallery/ 的編號），就把那一件掛上牆、照原本錄下的筆畫重播，不是學徒新畫。
+                   藝廊作品頁的 Wall 按鈕就是開到這裡。
    診斷 debug:     網址加 ?debug=1，左上角顯示樹影有沒有在跑、為什麼沒跑（WebGL、減少動態、快取版本）。
                    網址加 ?motion=1：系統開了「減少動態」也照樣讓樹影動。
    留白 mat:       --mat-ratio：作品四周白色留白的寬度（佔作品寬的比例），--mat-color 顏色。
@@ -86,6 +88,9 @@ body {
 #paint:focus-visible { outline: 2px solid #1b1b1a; outline-offset: 3px; }
 #paint:disabled { opacity: .5; cursor: default; }
 /* 準備中：畫面中間一筆慢慢畫出來的墨圈和進度；準備好就淡出 */
+#back { position: fixed; left: 14px; top: 12px; z-index: 6; display: none; padding: 8px 12px; font-size: 13px; letter-spacing: .04em; color: #1b1b1a; text-decoration: none; background: rgba(255, 255, 255, .5); border: 1px solid rgba(27, 27, 26, .45); }
+#back.on { display: block; }
+#back:hover { background: #1b1b1a; color: #f6f5f1; }
 #debug { position: fixed; left: 8px; top: 8px; z-index: 9; max-width: min(92vw, 560px); padding: 8px 10px; background: rgba(0, 0, 0, .82); color: #e8ffe8; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-all; pointer-events: none; }
 #loading {
   position: fixed; left: 50%; top: calc((100% - var(--button-space)) / 2); transform: translate(-50%, -50%); z-index: 7;
@@ -106,6 +111,7 @@ body {
 <div id="grain" aria-hidden="true"></div>
 <canvas id="light" aria-hidden="true"></canvas>
 <div id="loading" role="status" aria-live="polite"><canvas aria-hidden="true"></canvas><span>準備中 Preparing</span><b id="loading-pct">0%</b></div>
+<a id="back" href="../gallery/">← Gallery</a>
 <div id="bar"><button id="paint" type="button">畫一件作品 Paint a Work</button></div>
 
 <script src="../apprentice/auto-paint.js?v=3"></script>
@@ -121,6 +127,10 @@ body {
   const ENGINE = '../index.html';
   const LABEL = '畫一件作品 Paint a Work', LOADING = '準備中 Preparing…', FAILED = '沒有成功，再按一次 Failed — press again';
   let size = null, busy = false, current = null;
+  // ?id=作品編號：掛藝廊裡的那一件（照原本錄下的筆畫重播），不是學徒新畫
+  let WORK_ID = null; try { const v = new URLSearchParams(location.search).get('id'); if (v && /^[\w-]{1,40}$/.test(v)) WORK_ID = v; } catch (e) {}
+  const REPLAY = '重播 Replay', PLAY = '播放 Play';
+  let workRec = null, workPath = null;
 
   // 底圖：?bg=路徑（相對這一頁）或 CSS 變數 --view-bg-image
   try {
@@ -214,40 +224,69 @@ body {
     if (busy) return;
     busy = true; btn.disabled = true; btn.textContent = LOADING; LOAD.start();
     try {
-      const rec = await window.inkfieldAutoPaintGenerate(); LOAD.set(85);
-      // 觀賞用：不顯示引擎的文字記錄、格線、路徑預覽，鏡頭不動
-      rec.initialPanelToggles = Object.assign({}, rec.initialPanelToggles, { screenText: false, showGridOverlay: false, showFuturePathPreview: false, doMoving: false });
-      const key = 'inkfield-view-' + Date.now();
-      localStorage.setItem(key, JSON.stringify(rec));
+      let rec, key = 'inkfield-view-' + Date.now(), src;
+      if (WORK_ID) {
+        rec = await loadWork(); LOAD.set(85);
+        // 觀賞用：不顯示引擎的文字記錄、格線、路徑預覽；其他照作品自己錄下的設定
+        const send = Object.assign({}, rec, { initialPanelToggles: Object.assign({}, rec.initialPanelToggles, { screenText: false, showGridOverlay: false, showFuturePathPreview: false }) });
+        try { localStorage.setItem(key, JSON.stringify(send)); src = 'local:' + key; }
+        catch (e) { src = workPath; }                          // 檔案太大放不進 localStorage：直接給引擎檔案路徑（設定就照作品原本的）
+      } else {
+        rec = await window.inkfieldAutoPaintGenerate(); LOAD.set(85);
+        // 觀賞用：不顯示引擎的文字記錄、格線、路徑預覽，鏡頭不動
+        rec.initialPanelToggles = Object.assign({}, rec.initialPanelToggles, { screenText: false, showGridOverlay: false, showFuturePathPreview: false, doMoving: false });
+        localStorage.setItem(key, JSON.stringify(rec)); src = 'local:' + key;
+      }
       const f = document.createElement('iframe');
-      f.title = 'inkField'; f.setAttribute('aria-label', '學徒正在畫的作品 The work being painted');
+      f.title = 'inkField'; f.setAttribute('aria-label', WORK_ID ? '正在重播的作品 The work being replayed' : '學徒正在畫的作品 The work being painted');
       await new Promise((res, rej) => {
         const to = setTimeout(() => rej(new Error('engine timeout')), 45000);
         // showStrokeDivider：引擎在畫面底部畫的筆畫分隔線，觀賞時不要（引擎開始播放時會把它設回 true，所以固定成 false）
         f.addEventListener('load', () => { clearTimeout(to); try { Object.defineProperty(f.contentWindow, 'showStrokeDivider', { get: () => false, set: () => {}, configurable: true }); } catch (e) {} strip(f.contentDocument); res(); }, { once: true });
-        f.src = ENGINE + '?recording=' + encodeURIComponent('local:' + key) + '&snapshot=1';   // snapshot=1：畫完停住，不循環
+        f.src = ENGINE + '?recording=' + encodeURIComponent(src) + '&snapshot=1';   // snapshot=1：畫完停住，不循環
         art.appendChild(f); LOAD.set(92);
       }).catch(e => { f.remove(); try { localStorage.removeItem(key); } catch (x) {} throw e; });
       // 新的畫布準備好了：換紙（畫框照新的比例重算）、舊的那張拿掉
       size = { w: rec.canvasSize.width, h: rec.canvasSize.height };
-      const bg = rec.canvasBackgroundColor; if (Array.isArray(bg)) art.style.background = 'rgb(' + bg.join(',') + ')';
+      const bg = rec.canvasBackgroundColor; if (Array.isArray(bg)) art.style.background = 'rgb(' + bg.slice(0, 3).join(',') + ')'; else if (typeof bg === 'string') art.style.background = bg;
       frame.classList.add('on'); layout();
       const old = current; current = f;
       requestAnimationFrame(() => f.classList.add('show'));
       if (old) setTimeout(() => old.remove(), 700);
-      window.__viewState = { strokes: rec.events.filter(e => e.m === 'mp').length, size, durationMs: rec.events[rec.events.length - 1].t };
-      btn.textContent = LABEL;
+      try { window.__viewState = { id: WORK_ID, strokes: rec.events.filter(e => e.m === 'mp').length, size, durationMs: rec.events[rec.events.length - 1].t }; } catch (e) { window.__viewState = { id: WORK_ID, size }; }
+      btn.textContent = WORK_ID ? REPLAY : LABEL;
     } catch (e) {
       console.error('[view]', e); btn.textContent = FAILED;
     } finally { busy = false; btn.disabled = false; LOAD.done(); }
   }
   btn.addEventListener('click', paint);
 
+  // ── 掛藝廊的作品（?id=）：讀 gallery/recordings/index.json 找到那一件，再讀它的錄影 ──────
+  async function loadWork() {
+    if (workRec) return workRec;
+    const idx = await (await fetch('../gallery/recordings/index.json', { cache: 'no-store' })).json(); LOAD.set(15);
+    const meta = (idx.items || []).find(i => String(i.id) === WORK_ID);
+    if (!meta) throw new Error('work not found: ' + WORK_ID);
+    const jsonPath = meta.jsonPath || ('./recordings/' + WORK_ID + '.json');
+    workPath = jsonPath.replace(/^\.\//, 'gallery/');                 // 引擎在上一層，路徑要從根目錄算
+    const rec = await (await fetch('../' + workPath)).json(); LOAD.set(70);
+    if (!rec || !rec.canvasSize || !rec.canvasSize.width) { rec.canvasSize = meta.canvasSize || { width: 900, height: 900 }; }
+    document.title = (meta.title || 'Untitled') + ' — inkField';
+    workRec = rec; return rec;
+  }
+  if (WORK_ID) {
+    const back = $('back'); back.href = '../gallery/view.html?id=' + encodeURIComponent(WORK_ID); back.classList.add('on');
+    // 電腦和 iPad：直接開始。手機：按了才開始（引擎很吃記憶體）
+    const isPhone = /Mobi|Android|iPhone|iPod/i.test(navigator.userAgent || '') && !/iPad/i.test(navigator.userAgent || '');
+    btn.textContent = PLAY;
+    if (!isPhone) paint();
+  }
+
 
   // ── 光影：樹影搖晃（WebGL，半解析度，multiply 蓋住整個畫面）──────────────────
   // SPEED 晃動速度、BLUR 模糊（0–1）、STR 影子濃淡（0–1）、ANG 光的角度（度）、FADE 畫作上的影子比牆上淡多少、
   // LIFT 畫作上的影子往右下偏幾個像素（像畫紙微微浮在留白上；0＝不偏）
-  const VIEW_VER = '2026-12-15 r30';      // 這一頁的版本，?debug=1 會顯示；改頁面時跟 sw.js 的 CACHE_VERSION 一起改
+  const VIEW_VER = '2026-12-15 r31';      // 這一頁的版本，?debug=1 會顯示；改頁面時跟 sw.js 的 CACHE_VERSION 一起改
   const INFO = { webgl: '還沒開始 not started', shader: '', renderer: '', highp: '', reduce: false, forced: false };
   const LIGHT = { SPEED: 0.12, BLUR: 0.55, STR: 0.30, ANG: -28, FADE: 0.15, LIFT: 2.5, SCALE: 0.5 };
   (function light() {

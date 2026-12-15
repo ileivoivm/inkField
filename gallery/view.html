@@ -205,6 +205,7 @@
   <h1 id="view-title">Loading…</h1>
   <span class="meta" id="view-meta"></span>
   <a class="download" id="view-data" href="./data.html" title="See this work as data: path, pressure, turning, seeds">◫ Data</a>
+  <a class="download" id="view-wall" href="../view/" title="See this work framed on a wall">▭ Wall</a>
   <a class="fork-badge" id="view-fork" style="display:none;" href="#">↳ forked from …</a>
   <span class="spacer"></span>
   <span class="engine" id="view-engine" style="display:none;"></span>
@@ -299,6 +300,7 @@
     }
 
     document.getElementById('view-data').href = './data.html?id=' + encodeURIComponent(id);
+    document.getElementById('view-wall').href = '../view/?id=' + encodeURIComponent(id);
 
     const jsonPath = meta.jsonPath || `./recordings/${id}.json`;
     viewDownload.href = jsonPath;
