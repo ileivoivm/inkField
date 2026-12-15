@@ -24,7 +24,7 @@
   --view-bg-image: url("background-concrete.jpg");
   --view-bg-size: cover;
   --view-bg-position: center;
-  --view-light-image: url("close-up-paper-texture-detail.jpg");
+  --view-light-image: url("light-bands.jpg");
   --work-scale: 0.9;                        /* 作品連留白、畫框在視窗裡的整體大小（1＝放到最滿） */
   --mat-ratio: 0.083333;                    /* 1/12 */
   --mat-color: #f3f2ed;
@@ -285,7 +285,7 @@ body {
   // ── 光影：樹影搖晃（WebGL，半解析度，multiply 蓋住整個畫面）──────────────────
   // SPEED 晃動速度、BLUR 模糊（0–1）、STR 影子濃淡（0–1）、ANG 光的角度（度）、FADE 畫作上的影子比牆上淡多少、
   // LIFT 畫作上的影子往右下偏幾個像素（像畫紙微微浮在留白上；0＝不偏）
-  const VIEW_VER = '2026-12-15 r32';      // 這一頁的版本，?debug=1 會顯示；改頁面時跟 sw.js 的 CACHE_VERSION 一起改
+  const VIEW_VER = '2026-12-15 r33';      // 這一頁的版本，?debug=1 會顯示；改頁面時跟 sw.js 的 CACHE_VERSION 一起改
   const INFO = { webgl: '還沒開始 not started', shader: '', renderer: '', highp: '', reduce: false, forced: false };
   const LIGHT = { SPEED: 0.12, BLUR: 0.55, STR: 0.30, ANG: -28, FADE: 0.15, LIFT: 2.5, SCALE: 0.5 };
   (function light() {
