@@ -14,7 +14,7 @@
                    (2) 程式畫的樹影（最下面的 shader），會慢慢搖。速度、模糊、濃淡、角度在最下面的 LIGHT 設定。
                    網址加 ?light=0 兩層都關掉。
    掛某一件作品:   網址加 ?id=作品編號（藝廊 gallery/ 的編號），就把那一件掛上牆、照原本錄下的筆畫重播，不是學徒新畫。
-                   藝廊作品頁的 Wall 按鈕就是開到這裡。這時下面的按鈕是 🖼️，按下回藝廊的那一件。
+                   藝廊作品頁的 Wall 按鈕就是開到這裡。這時下面沒有按鈕（手機要先按一次「播放 Play」），回藝廊用瀏覽器的返回。
    診斷 debug:     網址加 ?debug=1，左上角顯示樹影有沒有在跑、為什麼沒跑（WebGL、減少動態、快取版本）。
                    網址加 ?motion=1：系統開了「減少動態」也照樣讓樹影動。
    留白 mat:       --mat-ratio：作品四周白色留白的寬度（佔作品寬的比例），--mat-color 顏色。
@@ -88,7 +88,7 @@ body {
 #paint:focus-visible { outline: 2px solid #1b1b1a; outline-offset: 3px; }
 #paint:disabled { opacity: .5; cursor: default; }
 /* 準備中：畫面中間一筆慢慢畫出來的墨圈和進度；準備好就淡出 */
-#paint.gallery { font-size: 22px; letter-spacing: 0; padding: 6px 18px; line-height: 1; }
+#paint[hidden] { display: none; }
 #debug { position: fixed; left: 8px; top: 8px; z-index: 9; max-width: min(92vw, 560px); padding: 8px 10px; background: rgba(0, 0, 0, .82); color: #e8ffe8; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-all; pointer-events: none; }
 #loading {
   position: fixed; left: 50%; top: calc((100% - var(--button-space)) / 2); transform: translate(-50%, -50%); z-index: 7;
@@ -126,8 +126,7 @@ body {
   let size = null, busy = false, current = null;
   // ?id=作品編號：掛藝廊裡的那一件（照原本錄下的筆畫重播），不是學徒新畫
   let WORK_ID = null; try { const v = new URLSearchParams(location.search).get('id'); if (v && /^[\w-]{1,40}$/.test(v)) WORK_ID = v; } catch (e) {}
-  const GALLERY = '\u{1F5BC}\uFE0F', PLAY = '播放 Play';      // 🖼️：回藝廊
-  let toGallery = false;
+  const PLAY = '播放 Play';
   let workRec = null, workPath = null;
 
   // 底圖：?bg=路徑（相對這一頁）或 CSS 變數 --view-bg-image
@@ -252,14 +251,13 @@ body {
       requestAnimationFrame(() => f.classList.add('show'));
       if (old) setTimeout(() => old.remove(), 700);
       try { window.__viewState = { id: WORK_ID, strokes: rec.events.filter(e => e.m === 'mp').length, size, durationMs: rec.events[rec.events.length - 1].t }; } catch (e) { window.__viewState = { id: WORK_ID, size }; }
-      if (WORK_ID) { toGallery = true; btn.textContent = GALLERY; btn.classList.add('gallery'); btn.title = '回藝廊 Back to the gallery'; btn.setAttribute('aria-label', '回藝廊 Back to the gallery'); }
+      if (WORK_ID) btn.hidden = true;          // 掛藝廊作品：開始播之後不留按鈕，觀眾用瀏覽器的返回
       else btn.textContent = LABEL;
     } catch (e) {
-      console.error('[view]', e); btn.textContent = FAILED;
+      console.error('[view]', e); btn.textContent = FAILED; btn.hidden = false;
     } finally { busy = false; btn.disabled = false; LOAD.done(); }
   }
-  // 掛藝廊作品時（?id=），作品開始播之後這顆按鈕變成 🖼️，按下回到那一件的藝廊作品頁
-  btn.addEventListener('click', () => { if (toGallery) location.href = '../gallery/view.html?id=' + encodeURIComponent(WORK_ID); else paint(); });
+  btn.addEventListener('click', paint);
 
   // ── 掛藝廊的作品（?id=）：讀 gallery/recordings/index.json 找到那一件，再讀它的錄影 ──────
   async function loadWork() {
@@ -278,14 +276,14 @@ body {
     // 電腦和 iPad：直接開始。手機：按了才開始（引擎很吃記憶體）
     const isPhone = /Mobi|Android|iPhone|iPod/i.test(navigator.userAgent || '') && !/iPad/i.test(navigator.userAgent || '');
     btn.textContent = PLAY;
-    if (!isPhone) paint();
+    if (!isPhone) { btn.hidden = true; paint(); }       // 準備中只顯示中間的墨圈，不顯示按鈕
   }
 
 
   // ── 光影：樹影搖晃（WebGL，半解析度，multiply 蓋住整個畫面）──────────────────
   // SPEED 晃動速度、BLUR 模糊（0–1）、STR 影子濃淡（0–1）、ANG 光的角度（度）、FADE 畫作上的影子比牆上淡多少、
   // LIFT 畫作上的影子往右下偏幾個像素（像畫紙微微浮在留白上；0＝不偏）
-  const VIEW_VER = '2026-12-15 r33';      // 這一頁的版本，?debug=1 會顯示；改頁面時跟 sw.js 的 CACHE_VERSION 一起改
+  const VIEW_VER = '2026-12-15 r34';      // 這一頁的版本，?debug=1 會顯示；改頁面時跟 sw.js 的 CACHE_VERSION 一起改
   const INFO = { webgl: '還沒開始 not started', shader: '', renderer: '', highp: '', reduce: false, forced: false };
   const LIGHT = { SPEED: 0.12, BLUR: 0.55, STR: 0.30, ANG: -28, FADE: 0.15, LIFT: 2.5, SCALE: 0.5 };
   (function light() {
