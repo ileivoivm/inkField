@@ -158,6 +158,9 @@ body {
   // 手機：引擎在觀眾模式預設會擋手機（顯示「Please use a tablet or computer」），除非網址帶 _phone:1，表示是觀眾自己按的。
   // 這一頁的作品都是按了按鈕才開始，所以手機一律帶 _phone:1，並用 _pix:1（1 倍像素密度；預設 2 倍，手機的顯示記憶體撐不住）。
   const IS_PHONE = /Mobi|Android|iPhone|iPod/i.test(navigator.userAgent || '') && !/iPad/i.test(navigator.userAgent || '');
+  // 電腦：像素密度 2.5 倍（引擎預設 2 倍），畫面細一點。iPad（含自稱 Mac 的 iPadOS）維持引擎預設，手機維持 1 倍。
+  const IS_TABLET = /iPad/i.test(navigator.userAgent || '') || (/Macintosh/i.test(navigator.userAgent || '') && navigator.maxTouchPoints > 1);
+  const PIX = IS_PHONE ? '&_pix:1_phone:1' : IS_TABLET ? '' : '&_pix:2.5';
   const PHONE_FAIL = '這支手機跑不動，請用平板或電腦 This phone can’t run it — try a tablet or computer';
   // ?id=作品編號：掛藝廊裡的那一件（照原本錄下的筆畫重播），不是學徒新畫
   let WORK_ID = null; try { const v = new URLSearchParams(location.search).get('id'); if (v && /^[\w-]{1,40}$/.test(v)) WORK_ID = v; } catch (e) {}
@@ -268,8 +271,11 @@ body {
       }
     };
   })();
+  // 畫完後過 10 秒自動畫下一件（只有學徒畫的；?id= 不會）。網址帶 ?auto=0 可以關掉。
+  const NEXT_MS = 10000; let nextTimer = 0, AUTO_NEXT = true; try { AUTO_NEXT = new URLSearchParams(location.search).get('auto') !== '0'; } catch (e) {}
   async function paint() {
     if (busy) return;
+    clearTimeout(nextTimer);
     busy = true; btn.disabled = true; btn.textContent = LOADING; LOAD.start();
     try {
       let rec, key = 'inkfield-view-' + Date.now(), src;
@@ -294,7 +300,7 @@ body {
           try { f.contentWindow.addEventListener('keydown', WILD.onKey, true); } catch (e) {}   // 焦點在畫作裡時也收得到 H
           let blocked = false; try { blocked = /Please use a tablet or computer/.test(f.contentDocument.body.textContent || ''); } catch (e) {}
           if (blocked) { const er = new Error('engine blocked this phone'); er.phone = true; rej(er); } else res(); }, { once: true });
-        f.src = ENGINE + '?recording=' + encodeURIComponent(src) + '&snapshot=1' + (IS_PHONE ? '&_pix:1_phone:1' : '');   // snapshot=1：畫完停住，不循環
+        f.src = ENGINE + '?recording=' + encodeURIComponent(src) + '&snapshot=1' + PIX;   // snapshot=1：畫完停住，不循環
         art.appendChild(f); LOAD.set(92);
       }).catch(e => { f.remove(); try { localStorage.removeItem(key); } catch (x) {} throw e; });
       // 新的畫布準備好了：換紙（畫框照新的比例重算）、舊的那張拿掉
@@ -303,7 +309,7 @@ body {
       frame.classList.add('on'); layout();
       const old = current; current = f;
       SIGN.hide();
-      if (!WORK_ID) try { f.contentWindow.addEventListener('inkfield:playbackEnded', () => { if (current === f) SIGN.show(); }, { once: true }); } catch (e) {}
+      if (!WORK_ID) try { f.contentWindow.addEventListener('inkfield:playbackEnded', () => { if (current !== f) return; SIGN.show(); if (AUTO_NEXT) { clearTimeout(nextTimer); nextTimer = setTimeout(() => { if (current === f) paint(); }, NEXT_MS); } }, { once: true }); } catch (e) {}
       if (IS_PHONE) watchPhone(f);
       requestAnimationFrame(() => f.classList.add('show'));
       if (old) setTimeout(() => old.remove(), 700);
@@ -347,7 +353,7 @@ body {
   // ── 光影：樹影搖晃（WebGL，半解析度，multiply 蓋住整個畫面）──────────────────
   // SPEED 晃動速度、BLUR 模糊（0–1）、STR 影子濃淡（0–1）、ANG 光的角度（度）、FADE 畫作上的影子比牆上淡多少、
   // LIFT 畫作上的影子往右下偏幾個像素（像畫紙微微浮在留白上；0＝不偏）
-  const VIEW_VER = '2026-12-16 r45';      // 這一頁的版本，?debug=1 會顯示；改頁面時跟 sw.js 的 CACHE_VERSION 一起改
+  const VIEW_VER = '2026-12-16 r46';      // 這一頁的版本，?debug=1 會顯示；改頁面時跟 sw.js 的 CACHE_VERSION 一起改
   const INFO = { webgl: '還沒開始 not started', shader: '', renderer: '', highp: '', reduce: false, forced: false };
   const LIGHT = { SPEED: 0.12, BLUR: 0.55, STR: 0.30, ANG: -28, FADE: 0.15, LIFT: 2.5, SCALE: 0.5 };
   (function light() {
