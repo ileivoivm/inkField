@@ -12,14 +12,16 @@
 (function () {
   'use strict';
   const BASE = (document.currentScript && document.currentScript.src || 'apprentice/auto-paint.js').replace(/[^/]*$/, '');
-  const VER = '4';
+  const VER = '5';
   const FILES = ['duet.js', 'scene.js', 'seq.js', 'phase.js', 'apprentice.js', 'auto-data.js', 'auto.js', 'brush-lib.js', 'brush.js', 'brush-net.js',
     'hand-weights.js', 'hand.js', 'ptex.js', 'c17.js', 'c18.js', 'long-weights.js', 'long.js'];
   // 20j (2026-12-16, replaces 19v): the 20j weights, drawn with the same settings as 19v — the way 18 does, plus two rules for white and BG strokes
   // (ink19: start points where the stroke would not show are penalized; vis19: of 8 tries keep the one whose body shows most).
+  // 2026-12-16 起點修正（和跟畫頁相同的設定）：起點機率的旋鈕 stemp 2 → 1（下一筆不再貼著上一筆），加 blank20（墨筆起點少落在沒有筆走過的格子，C20B 0.5）。
+  // Start-point fix: the start-point knob goes from 2 to 1 (the next stroke no longer hugs the last one), plus blank20 (ink strokes start less often on untouched cells).
   const ON = { pal: true, white: true, bg: true, size: false, spd: true, knob: true, plan: false, len: true, still: true, noval: true,
-    long18: true, mouse18: true, len18: true, pstd18: true, spd18: true, ink19: true, vis19: true };
-  const WB = [0.337, -0.138, -0.421, -0.556, 0.635], C19K = [2, 2], STOP_BIAS = 0.75;
+    long18: true, mouse18: true, len18: true, pstd18: true, spd18: true, ink19: true, vis19: true, blank20: true };
+  const WB = [0.337, -0.138, -0.421, -0.556, 0.635], C19K = [2, 2], STEMP = 1, C20B = 0.5, STOP_BIAS = 0.75;
   const LABEL = 'Auto Paint 自動繪畫';
   let model = null, loading = null, busy = false;
 
@@ -39,10 +41,11 @@
       for (let i = 0; i < FILES.length; i++) { label('Loading model 載入模型 ' + (i + 1) + '/' + FILES.length, true); await loadOne(FILES[i]); progress(i + 1, FILES.length); }
       const W = window;
       W.INK_HAND.knobs.flowb = 0;
+      W.INK_HAND.knobs.stemp = STEMP;       // 要在建立網路之前
       const A = W.Apprentice.make(W.INK_DUET, W.INK_SCENE, W.INK_SEQ, W.INK_PHASE), AUTO = W.AutoAluan.make(A, W.INK_AUTO);
       const BN = W.BrushNet10.make(W.INK_BRUSHNET), H = W.HandNet11.make(W.INK_HAND, W.INK_DUET, A, W.INK_PTEX);
       W.INK_LONG_NET = W.InkLong.make(W.INK_LONG);
-      W.C19K = C19K;
+      W.C19K = C19K; W.C20B = C20B;
       model = { A, AUTO, BN, H };
       label(LABEL, false);
       return model;
@@ -123,7 +126,7 @@
     const rec = m.BN.toInkField(work, W.INK_BRUSH);
     if (wild > 0) { wildMetal(rec, wild, log); rec.wild = log; }
     rec.originalFileName = 'inkfield-auto-paint.json';
-    rec.generatedBy = 'inkField apprentice 20j';
+    rec.generatedBy = 'inkField apprentice 20j-s1';
     return { work, rec };
   }
   // Hand the recording to the engine. Same paper size: play it right here. Another paper size: the canvas can only be

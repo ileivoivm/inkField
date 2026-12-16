@@ -126,6 +126,8 @@
       for (let k = 0; k < GG; k++) { p[k] = c.mask[k] < .5 ? -1e4 : (r.o[hd * GG + k] + gm[grp * GG + k]) * KN.stemp / WILD('temp'); m = Math.max(m, p[k]); }
       const K19 = grp && c.x17 && c.x17.on.ink19 && root.C19K ? root.C19K[grp - 1] : 0;     // 19r：白筆、BG 筆的起點偏向看得見的地方（有墨；白筆另外算深色底），強度在調整批（種子 7）對訓練作品調
       if (K19) for (let k = 0; k < GG; k++) if (!(c.ink[k] > 0 || (grp === 1 && c.bgdark > .5))) p[k] -= K19;
+      const B20 = !grp && c.x17 && c.x17.on.blank20 && root.C20B ? root.C20B : 0;     // 20：起點不再弄集中（stemp 1）時，墨筆起在空白處會變多；沒有筆走過的格子扣一點（預設關）
+      if (B20) for (let k = 0; k < GG; k++) if (!(c.occ[k] > 0)) p[k] -= B20;
       let s = 0; for (let k = 0; k < GG; k++) { p[k] = Math.exp(p[k] - m); s += p[k]; } for (let k = 0; k < GG; k++) p[k] /= s; return p;
     }
     const shapeHead = (z, hd, tg) => { const o = lin(Ls.s2, lin(Ls.s1, cat(z, onehot(hd, 2), Float32Array.from(tg)), true), false); return { m: o.slice(0, ZD), l: o.slice(ZD).map(v => clamp(v, -5, 2)) }; };
