@@ -77,9 +77,8 @@ body {
 #light { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; mix-blend-mode: multiply; display: block; }
 #art iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; opacity: 0; transition: opacity .6s ease; }
 #art iframe.show { opacity: 1; }
-/* 簽名：學徒畫完後，畫紙右下角的 inkField logo（動畫 GIF，循環）。高度 = 畫紙短邊的 1/20（JS 算）。GIF 是白底黑墨：淺色紙用 multiply 讓白底消失，深色紙反相後用 screen */
+/* 簽名：學徒畫完後，簽在紙卡（留白）的右下角，畫紙下方、右邊對齊畫紙：inkField logo（動畫 GIF，循環）。高度 = 畫紙短邊的 1/20（JS 算）。GIF 是白底黑墨，用 multiply 讓白底消失 */
 #sign { position: absolute; z-index: 2; width: auto; pointer-events: none; opacity: 0; transition: opacity 1.2s ease; mix-blend-mode: multiply; }
-#sign.dark { filter: invert(1); mix-blend-mode: screen; }
 #sign.on { opacity: .9; }
 /* 原本的光影圖：留著，它帶紙的質感，讓紙面看起來有紋路；一樣 multiply 蓋住整個畫面，在樹影下面一層 */
 #grain { position: fixed; inset: 0; z-index: 4; pointer-events: none; mix-blend-mode: multiply; background: var(--view-light-image) center / cover no-repeat; }
@@ -116,7 +115,7 @@ body {
 </head>
 <body>
 <main id="stage" aria-live="polite">
-  <div id="frame"><div id="mat"><div id="art"><img id="sign" alt="inkField" hidden></div><div id="bevel"></div></div></div>
+  <div id="frame"><div id="mat"><div id="art"></div><img id="sign" alt="inkField" hidden><div id="bevel"></div></div></div>
 </main>
 <div id="grain" aria-hidden="true"></div>
 <canvas id="light" aria-hidden="true"></canvas>
@@ -258,13 +257,12 @@ body {
   // 簽名：只有學徒畫的才有（?id= 播的是別人畫好的作品，不簽）。畫完才淡入，重畫時先拿掉。
   const SIGN = (() => {
     const im = document.getElementById('sign'), SRC = '../tech/assets/logo_1.gif';
-    const place = () => { const r = art.getBoundingClientRect(), m = Math.min(r.width, r.height); im.style.height = (m / 20) + 'px'; im.style.right = im.style.bottom = (m * 0.025) + 'px'; };
+    const place = () => { const p = art.offsetLeft, hgt = Math.min(Math.min(art.offsetWidth, art.offsetHeight) / 20, p * 0.8); im.style.height = hgt + 'px'; im.style.right = p + 'px'; im.style.bottom = ((p - hgt) / 2) + 'px'; };   // p = 紙卡留白的寬度
     addEventListener('resize', () => { if (!im.hidden) place(); });
     return {
       hide: () => { im.classList.remove('on'); im.hidden = true; im.removeAttribute('src'); },
-      show: bg => {
-        const lum = Array.isArray(bg) ? (0.299 * bg[0] + 0.587 * bg[1] + 0.114 * bg[2]) / 255 : 1;
-        im.classList.toggle('dark', lum < 0.45); place(); im.hidden = false;
+      show: () => {
+        place(); im.hidden = false;
         im.onload = () => requestAnimationFrame(() => im.classList.add('on'));
         im.src = SRC;
       }
@@ -305,7 +303,7 @@ body {
       frame.classList.add('on'); layout();
       const old = current; current = f;
       SIGN.hide();
-      if (!WORK_ID) try { f.contentWindow.addEventListener('inkfield:playbackEnded', () => { if (current === f) SIGN.show(rec.canvasBackgroundColor); }, { once: true }); } catch (e) {}
+      if (!WORK_ID) try { f.contentWindow.addEventListener('inkfield:playbackEnded', () => { if (current === f) SIGN.show(); }, { once: true }); } catch (e) {}
       if (IS_PHONE) watchPhone(f);
       requestAnimationFrame(() => f.classList.add('show'));
       if (old) setTimeout(() => old.remove(), 700);
@@ -349,7 +347,7 @@ body {
   // ── 光影：樹影搖晃（WebGL，半解析度，multiply 蓋住整個畫面）──────────────────
   // SPEED 晃動速度、BLUR 模糊（0–1）、STR 影子濃淡（0–1）、ANG 光的角度（度）、FADE 畫作上的影子比牆上淡多少、
   // LIFT 畫作上的影子往右下偏幾個像素（像畫紙微微浮在留白上；0＝不偏）
-  const VIEW_VER = '2026-12-16 r42';      // 這一頁的版本，?debug=1 會顯示；改頁面時跟 sw.js 的 CACHE_VERSION 一起改
+  const VIEW_VER = '2026-12-16 r43';      // 這一頁的版本，?debug=1 會顯示；改頁面時跟 sw.js 的 CACHE_VERSION 一起改
   const INFO = { webgl: '還沒開始 not started', shader: '', renderer: '', highp: '', reduce: false, forced: false };
   const LIGHT = { SPEED: 0.12, BLUR: 0.55, STR: 0.30, ANG: -28, FADE: 0.15, LIFT: 2.5, SCALE: 0.5 };
   (function light() {
