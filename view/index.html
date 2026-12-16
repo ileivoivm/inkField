@@ -21,7 +21,7 @@
    畫框 frame:     --frame-color 顏色，--frame-ratio 粗細（佔作品短邊的比例）。 */
 :root {
   --view-bg-color: #cfcfcd;
-  --view-bg-image: url("background-concrete.jpg");
+  --view-bg-image: url("Comfybg.jpg");
   --view-bg-size: cover;
   --view-bg-position: center;
   --view-light-image: url("light-bands.jpg");
@@ -347,7 +347,7 @@ body {
   // ── 光影：樹影搖晃（WebGL，半解析度，multiply 蓋住整個畫面）──────────────────
   // SPEED 晃動速度、BLUR 模糊（0–1）、STR 影子濃淡（0–1）、ANG 光的角度（度）、FADE 畫作上的影子比牆上淡多少、
   // LIFT 畫作上的影子往右下偏幾個像素（像畫紙微微浮在留白上；0＝不偏）
-  const VIEW_VER = '2026-12-16 r44';      // 這一頁的版本，?debug=1 會顯示；改頁面時跟 sw.js 的 CACHE_VERSION 一起改
+  const VIEW_VER = '2026-12-16 r45';      // 這一頁的版本，?debug=1 會顯示；改頁面時跟 sw.js 的 CACHE_VERSION 一起改
   const INFO = { webgl: '還沒開始 not started', shader: '', renderer: '', highp: '', reduce: false, forced: false };
   const LIGHT = { SPEED: 0.12, BLUR: 0.55, STR: 0.30, ANG: -28, FADE: 0.15, LIFT: 2.5, SCALE: 0.5 };
   (function light() {
