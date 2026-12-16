@@ -52,6 +52,7 @@
   // ── 瘋狂 Wild（0–1；觀賞頁按 H 出現的滑桿）。0 = 和平常完全一樣。
   // 越往 1：每個選擇的亂數越大（抽樣溫度）、紙的顏色偏離我的紙、每一筆的粗細和大小亂跳；
   // 另外每一筆有 wild × 1/10 的機會「完全不像我」：筆刷、顏色、粗細都從所有選項裡亂抽。紙也一樣是 wild × 1/10。
+  // 超過 0.5 時每十筆至少一筆用金或銀（wildMetal）。
   // Wild (0–1): 0 is exactly the normal apprentice. Toward 1 every choice is sampled hotter, the paper colour drifts, brush size and
   // stroke size jump around; and each stroke (and the paper) has a wild × 1-in-10 chance of something Aluan would not do at all.
   const OFF_STYLE = 0.1;
@@ -91,11 +92,28 @@
       st.brush = Object.assign({}, b, { panel, vals });
     });
   }
+  // 金、銀筆：瘋狂值超過 0.5 才有。每十筆裡至少一筆改用金或銀（隨機挑），越瘋狂另外再多一點。0.5 以下完全不出現。
+  // Gold / silver ink: only above wild 0.5. In every ten strokes at least one becomes gold or silver (picked at random).
+  const METAL_FROM = 0.5;
+  function wildMetal(rec, w, log) {
+    if (!(w > METAL_FROM)) return;
+    const sds = rec.events.filter(e => e.m === 'mp' && e.strokeData).map(e => e.strokeData), extra = (w - METAL_FROM) * 0.1;
+    for (let a = 0; a < sds.length; a += 10) {
+      const n = Math.min(10, sds.length - a), must = a + Math.floor(Math.random() * n);
+      for (let i = a; i < a + n; i++) {
+        if (i !== must && Math.random() >= extra) continue;
+        const kind = Math.random() < 0.5 ? 1 : 2, sd = sds[i];
+        sd.brushColorMode = 1; sd.whiteBrushMode = true; sd.metalInk = kind;
+        log[kind === 1 ? 'gold' : 'silver']++;
+        if (i === 0) { rec.initialBrushColorMode = 1; rec.initialWhiteBrushMode = true; rec.initialMetalInk = kind; }
+      }
+    }
+  }
   // One whole picture as an inkField recording (does not touch the canvas).
   // size = [width, height] keeps that paper; without it the apprentice picks a paper size itself.
   // go = { wild: 0–1 }（可省略）
   async function generate(size, go) {
-    const wild = cl(+(go && go.wild) || 0, 0, 1), log = { wild, off: 0, paper: 'mine' };
+    const wild = cl(+(go && go.wild) || 0, 0, 1), log = { wild, off: 0, paper: 'mine', gold: 0, silver: 0 };
     const m = await load(), W = window, opt = { max: 200, stretch: 4, stop: 'learned', bias: STOP_BIAS, c17: { data: W.INK_C17, on: ON, wb: WB } };
     if (size && size[0] > 0 && size[1] > 0) { const r = size[0] / size[1]; opt.size = [Math.round(size[0]), Math.round(size[1])]; opt.kind = r > 1.1 ? 'land' : r < 0.9 ? 'port' : 'square'; }
     let work;
@@ -103,7 +121,7 @@
     try { work = m.H.generate(W.INK_AUTO, m.AUTO.makeHoles, opt); } finally { delete W.INK_WILD; }
     if (wild > 0) wildStrokes(work, wild, log);
     const rec = m.BN.toInkField(work, W.INK_BRUSH);
-    if (wild > 0) rec.wild = log;
+    if (wild > 0) { wildMetal(rec, wild, log); rec.wild = log; }
     rec.originalFileName = 'inkfield-auto-paint.json';
     rec.generatedBy = 'inkField apprentice 20j';
     return { work, rec };

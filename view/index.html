@@ -120,7 +120,7 @@ body {
 <div id="wild" hidden><span>我 Me</span><input id="wild-range" type="range" min="0" max="1" step="0.01" value="0" aria-label="我 Me ↔ 瘋狂 Wild"><span>瘋狂 Wild</span><output id="wild-out">0.00</output></div>
 <div id="bar"><button id="paint" type="button">畫一件作品 Paint a Work</button></div>
 
-<script src="../apprentice/auto-paint.js?v=5"></script>
+<script src="../apprentice/auto-paint.js?v=6"></script>
 <script>
 'use strict';
 // 觀賞模式 Viewing mode
@@ -136,7 +136,14 @@ body {
   // 隱藏功能：按 H 開關滑桿。只有「畫一件作品」用得到（?id= 是播別人畫好的作品，沒有這個功能）
   const WILD = (() => {
     const box = document.getElementById('wild'), rng = document.getElementById('wild-range'), out = document.getElementById('wild-out');
-    rng.addEventListener('input', () => { out.textContent = (+rng.value).toFixed(2); });
+    const show = () => { out.textContent = (+rng.value).toFixed(2); };
+    // 網址 ?crazy=0.5（0–1，也收 ?wild=）：打開就套用，不用按 H；沒帶就是 0。滑桿和網址互相同步。
+    try { const q = new URLSearchParams(location.search), v = parseFloat(q.get('crazy') != null ? q.get('crazy') : q.get('wild')); if (isFinite(v)) rng.value = String(Math.max(0, Math.min(1, v))); } catch (e) {}
+    show();
+    rng.addEventListener('input', () => {
+      show();
+      try { const u = new URL(location.href); u.searchParams.delete('wild'); u.searchParams.set('crazy', String(+rng.value)); history.replaceState(null, '', u); } catch (e) {}
+    });
     const onKey = e => {
       if (e.key !== 'h' && e.key !== 'H') return;
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || WORK_ID) return;
@@ -321,7 +328,7 @@ body {
   // ── 光影：樹影搖晃（WebGL，半解析度，multiply 蓋住整個畫面）──────────────────
   // SPEED 晃動速度、BLUR 模糊（0–1）、STR 影子濃淡（0–1）、ANG 光的角度（度）、FADE 畫作上的影子比牆上淡多少、
   // LIFT 畫作上的影子往右下偏幾個像素（像畫紙微微浮在留白上；0＝不偏）
-  const VIEW_VER = '2026-12-15 r38';      // 這一頁的版本，?debug=1 會顯示；改頁面時跟 sw.js 的 CACHE_VERSION 一起改
+  const VIEW_VER = '2026-12-16 r39';      // 這一頁的版本，?debug=1 會顯示；改頁面時跟 sw.js 的 CACHE_VERSION 一起改
   const INFO = { webgl: '還沒開始 not started', shader: '', renderer: '', highp: '', reduce: false, forced: false };
   const LIGHT = { SPEED: 0.12, BLUR: 0.55, STR: 0.30, ANG: -28, FADE: 0.15, LIFT: 2.5, SCALE: 0.5 };
   (function light() {
