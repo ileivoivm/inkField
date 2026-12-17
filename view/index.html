@@ -97,6 +97,8 @@ body {
 #wild { position: fixed; left: 50%; bottom: calc(var(--button-space) + 10px); transform: translateX(-50%); z-index: 7; display: flex; align-items: center; gap: 12px;
   padding: 10px 16px; background: rgba(246,245,241,.92); color: #1b1b1a; font: 13px/1 system-ui, sans-serif; letter-spacing: .04em; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
 #wild[hidden] { display: none; }
+/* 按 D：把「畫一件作品」按鈕藏起來（再按一次回來），只留牆和畫 */
+body.nobtn #paint { display: none; }
 #wild input { width: min(46vw, 320px); accent-color: #1b1b1a; }
 #wild output { width: 2.6em; text-align: right; font-variant-numeric: tabular-nums; }
 #paint { max-width: 92vw; }
@@ -152,8 +154,11 @@ body {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || WORK_ID) return;
       e.preventDefault(); e.stopPropagation(); box.hidden = !box.hidden; if (!box.hidden) rng.focus();
     };
-    window.addEventListener('keydown', onKey, true);
-    return { value: () => +rng.value || 0, onKey };
+    // 按 D：藏起／顯示「畫一件作品」按鈕（展示用；自動下一件照常）
+    const onKeyD = e => { if (e.key !== 'd' && e.key !== 'D') return; if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return; e.preventDefault(); e.stopPropagation(); document.body.classList.toggle('nobtn'); };
+    const both = e => { onKey(e); onKeyD(e); };
+    window.addEventListener('keydown', both, true);
+    return { value: () => +rng.value || 0, onKey: both };
   })();
   // 手機：引擎在觀眾模式預設會擋手機（顯示「Please use a tablet or computer」），除非網址帶 _phone:1，表示是觀眾自己按的。
   // 這一頁的作品都是按了按鈕才開始，所以手機一律帶 _phone:1，並用 _pix:1（1 倍像素密度；預設 2 倍，手機的顯示記憶體撐不住）。
@@ -353,7 +358,7 @@ body {
   // ── 光影：樹影搖晃（WebGL，半解析度，multiply 蓋住整個畫面）──────────────────
   // SPEED 晃動速度、BLUR 模糊（0–1）、STR 影子濃淡（0–1）、ANG 光的角度（度）、FADE 畫作上的影子比牆上淡多少、
   // LIFT 畫作上的影子往右下偏幾個像素（像畫紙微微浮在留白上；0＝不偏）
-  const VIEW_VER = '2026-12-16 r47';      // 這一頁的版本，?debug=1 會顯示；改頁面時跟 sw.js 的 CACHE_VERSION 一起改
+  const VIEW_VER = '2026-12-17 r48';      // 這一頁的版本，?debug=1 會顯示；改頁面時跟 sw.js 的 CACHE_VERSION 一起改
   const INFO = { webgl: '還沒開始 not started', shader: '', renderer: '', highp: '', reduce: false, forced: false };
   const LIGHT = { SPEED: 0.12, BLUR: 0.55, STR: 0.30, ANG: -28, FADE: 0.15, LIFT: 2.5, SCALE: 0.5 };
   (function light() {
