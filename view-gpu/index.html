@@ -174,7 +174,16 @@ body.nobtn #infer { display: none; }
   const IS_PHONE = /Mobi|Android|iPhone|iPod/i.test(navigator.userAgent || '') && !/iPad/i.test(navigator.userAgent || '');
   // 電腦：像素密度 2.5 倍（引擎預設 2 倍），畫面細一點。iPad（含自稱 Mac 的 iPadOS）維持引擎預設，手機維持 1 倍。
   const IS_TABLET = /iPad/i.test(navigator.userAgent || '') || (/Macintosh/i.test(navigator.userAgent || '') && navigator.maxTouchPoints > 1);
-  const PIX = IS_PHONE ? '&_pix:1_phone:1' : IS_TABLET ? '' : '&_pix:2.5';
+  // 像素密度要讓「紙的寬 × 密度」和「紙的高 × 密度」都是偶數的整數。不是整數時（例如 565 × 2.5 = 1412.5），畫布會被截成 1412，
+  // 和引擎裡 shader 算的尺寸對不上，墨每一幀往旁邊偏一點，疊出一條一條的拖痕。所以照這張紙的大小，從大到小挑第一個合格的密度。
+  // 電腦：2.5 → 2.4 → 2.25 → 2.2 → 2.125 → 2；手機：1 → 1.2 → 1.25 → 1.5 → 2；iPad 不帶 = 引擎預設 2（一定合格）。
+  const pixOK = (w, h, d) => { const a = w * d, b = h * d; return Number.isInteger(a) && Number.isInteger(b) && a % 2 === 0 && b % 2 === 0; };
+  const PIX = cs => {
+    if (IS_TABLET && !IS_PHONE) return '';
+    const w = cs && cs.width, h = cs && cs.height, list = IS_PHONE ? [1, 1.2, 1.25, 1.5, 2] : [2.5, 2.4, 2.25, 2.2, 2.125, 2];
+    const d = (w > 0 && h > 0 && list.find(x => pixOK(w, h, x))) || (IS_PHONE ? 1 : 2);
+    return '&_pix:' + d + (IS_PHONE ? '_phone:1' : '');
+  };
   const PHONE_FAIL = '這支手機跑不動，請用平板或電腦 This phone can’t run it — try a tablet or computer';
   // ?id=作品編號：掛藝廊裡的那一件（照原本錄下的筆畫重播），不是學徒新畫
   let WORK_ID = null; try { const v = new URLSearchParams(location.search).get('id'); if (v && /^[\w-]{1,40}$/.test(v)) WORK_ID = v; } catch (e) {}
@@ -314,7 +323,7 @@ body.nobtn #infer { display: none; }
           try { f.contentWindow.addEventListener('keydown', WILD.onKey, true); } catch (e) {}   // 焦點在畫作裡時也收得到 H
           let blocked = false; try { blocked = /Please use a tablet or computer/.test(f.contentDocument.body.textContent || ''); } catch (e) {}
           if (blocked) { const er = new Error('engine blocked this phone'); er.phone = true; rej(er); } else res(); }, { once: true });
-        f.src = ENGINE + '?recording=' + encodeURIComponent(src) + '&snapshot=1' + PIX;   // snapshot=1：畫完停住，不循環
+        f.src = ENGINE + '?recording=' + encodeURIComponent(src) + '&snapshot=1' + PIX(rec.canvasSize);   // snapshot=1：畫完停住，不循環
         art.appendChild(f); LOAD.set(92);
       }).catch(e => { f.remove(); try { localStorage.removeItem(key); } catch (x) {} throw e; });
       // 新的畫布準備好了：換紙（畫框照新的比例重算）、舊的那張拿掉
@@ -367,7 +376,7 @@ body.nobtn #infer { display: none; }
   // ── 光影：樹影搖晃（WebGL，半解析度，multiply 蓋住整個畫面）──────────────────
   // SPEED 晃動速度、BLUR 模糊（0–1）、STR 影子濃淡（0–1）、ANG 光的角度（度）、FADE 畫作上的影子比牆上淡多少、
   // LIFT 畫作上的影子往右下偏幾個像素（像畫紙微微浮在留白上；0＝不偏）
-  const VIEW_VER = '2026-12-17 r48';      // 這一頁的版本，?debug=1 會顯示；改頁面時跟 sw.js 的 CACHE_VERSION 一起改
+  const VIEW_VER = '2026-12-17 r49';      // 這一頁的版本，?debug=1 會顯示；改頁面時跟 sw.js 的 CACHE_VERSION 一起改
   const INFO = { webgl: '還沒開始 not started', shader: '', renderer: '', highp: '', reduce: false, forced: false };
   const LIGHT = { SPEED: 0.12, BLUR: 0.55, STR: 0.30, ANG: -28, FADE: 0.15, LIFT: 2.5, SCALE: 0.5 };
   (function light() {
