@@ -7,8 +7,11 @@
 // Still in JS: the shape code, the shape decoder and the brush / pressure / speed heads (under 2% of the time). Each needs the value
 //   sampled from the one before, so moving them would add round trips.
 // step() follows apprentice/hand.js. backend 'js' + order 'cpu' computes everything in JS with the same random-number order as
-//   apprentice/hand.js (same seed → identical output; used to check this port). backend 'gpu' + order 'batch' (default) is the one in use:
-//   all candidates are drawn first and the first acceptable one is kept — same distribution, different random-number order.
+//   apprentice/hand.js (same seed → identical output; used to check this port).
+//   backend 'gpux' + order 'batch' is the one this page uses: the same seed gives the same strokes as the CPU version. Only the four
+//   convolutions (same summation order, with fma) and the long-stroke network run on the GPU; a long-stroke step that lands too close to a
+//   bin boundary is recomputed in JS; the candidates are drawn up front and the unused random numbers are put back, so the random numbers
+//   are consumed in the same order as apprentice/hand.js. backend 'gpu' is faster but only matches to about 1e-5.
 (function (root) {
   'use strict';
   function f32(b64) { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new Float32Array(u.buffer); }
@@ -119,7 +122,30 @@
       }
       return { N, NB: NBL, H, T: N - 2, bins, W: { Wi, bi, Wih, Whh, bih, bhh, Wo, bo } };
     })();
-    const stats = { prep: [], long: [], longN: [], rest: [] };
+    const stats = { prep: [], long: [], longN: [], rest: [], redo: 0 };
+    function gruLast(v) {
+      const Hs = GR.Hs; let h = new Float32Array(Hs);
+      const Wi = { w: GR.wi, b: GR.bi, o: 3 * Hs, i: GR.Fi }, Wh = { w: GR.wh, b: GR.bh, o: 3 * Hs, i: Hs };
+      for (let j = 0; j < L; j++) {
+        const gi = lin(Wi, v.subarray(j * FI, (j + 1) * FI), false), gh = lin(Wh, h, false), nh = new Float32Array(Hs);
+        for (let k = 0; k < Hs; k++) { const r = sig(gi[k] + gh[k]), z = sig(gi[Hs + k] + gh[Hs + k]), n = Math.tanh(gi[2 * Hs + k] + r * gh[2 * Hs + k]); nh[k] = (1 - z) * n + z * h[k]; }
+        h = nh;
+      }
+      return h;
+    }
+    // 有了 c4 的特徵圖 h 之後，其餘照 CPU 版在 JS 算（和 11/hand.js 的 trunk 後半、place 相同）
+    function finishJS(c, h, I) {
+      const z = new Float32Array(ZN); for (let q = 0; q < C; q++) { let s = 0; for (let k = q * GG; k < (q + 1) * GG; k++) s += h[k]; z[q] = s / GG; }
+      for (let i = 0; i < NS; i++) z[C + i] = I.v[L * FI + i];
+      z.set(gruLast(I.v), C + NS);
+      const t = { h, z }, r = HC.place(c, t); r.gm = CFIRST ? grpMap(c, r) : null; r.gl = CFIRST ? [grpHead(z, 0, c.bgdark), grpHead(z, 1, c.bgdark)] : null; return { t, r };
+    }
+    // 放回去的亂數：候選先全部抽好，沒用到的（合格那一個之後的）放回來，下一次 Math.random() 先拿這些 → 用掉的順序和一個一個抽相同
+    const PBK = { q: [], i: 0, base: null };
+    const pbFn = () => (PBK.i < PBK.q.length ? PBK.q[PBK.i++] : PBK.base());
+    function pushback(vals) { if (!vals.length) return; if (Math.random !== pbFn) { PBK.base = Math.random; PBK.q = vals; PBK.i = 0; Math.random = pbFn; } else { PBK.q = vals.concat(PBK.q.slice(PBK.i)); PBK.i = 0; } }
+    // 等 GPU 的時候：opt.pause／opt.resume 讓呼叫的人把換掉的 Math.random（種子）先收起來，別的程式這段時間抽不到它
+    const hold = async (o, p) => { if (o && o.pause) o.pause(); try { return await p; } finally { if (o && o.resume) o.resume(); } };
     const JS = {
       async prep(c) { const t = HC.trunk(c), r = HC.place(c, t); r.gm = CFIRST ? grpMap(c, r) : null; r.gl = CFIRST ? [grpHead(t.z, 0, c.bgdark), grpHead(t.z, 1, c.bgdark)] : null; return { t, r }; },
       async long(items) { return items.map(it => LJ.bins(it.c0, it.U)); },
@@ -168,7 +194,7 @@ const G: i32 = ${G}; const GG: u32 = ${GG}u;
     var add = 0.0; if (p.addOff != ${NONE}) { add = S[p.addOff + i]; }
     for (var ky = -r; ky <= r; ky++) { for (var kx = -r; kx <= r; kx++) {
       let sy = yy + ky * d; let sx = xx + kx * d;
-      if (sy >= 0 && sy < G && sx >= 0 && sx < G) { s += W[p.wOff + ((o * p.cin + i) * p.kh + u32(ky + r)) * p.kh + u32(kx + r)] * (X[p.inOff + i * GG + u32(sy * G + sx)] + add); }
+      if (sy >= 0 && sy < G && sx >= 0 && sx < G) { s = fma(W[p.wOff + ((o * p.cin + i) * p.kh + u32(ky + r)) * p.kh + u32(kx + r)], X[p.inOff + i * GG + u32(sy * G + sx)] + add, s); }
     } }
   }
   if (p.relu == 1u && s < 0.0) { s = 0.0; }
@@ -243,6 +269,17 @@ fn sg(x: f32) -> f32 { return 1.0 / (1.0 + exp(-x)); }
         stats.prep.push(now() - t0);
         return { t, r };
       }
+      // exact：只有 c1–c4 在 GPU 算，讀回整個特徵圖，其餘照 CPU 版在 JS 算 → 和 CPU 版逐位元相同（要顯示卡的 fma 真的只捨入一次）
+      const RH = dev.createBuffer({ size: C * GG * 4, usage: U.MAP_READ | U.COPY_DST });
+      async function prepX(c) {
+        const t0 = now(), I = inputs(c);
+        dev.queue.writeBuffer(X, 0, I.x);
+        const enc = dev.createCommandEncoder(), ps = enc.beginComputePass(); ps.setPipeline(cp);
+        for (let k = 0; k < 4; k++) { ps.setBindGroup(0, seq[k].bg); ps.dispatchWorkgroups(seq[k].n); }
+        ps.end(); enc.copyBufferToBuffer(H4, 0, RH, 0, C * GG * 4); dev.queue.submit([enc.finish()]);
+        await RH.mapAsync(GPUMapMode.READ); const h = new Float32Array(RH.getMappedRange().slice(0)); RH.unmap();
+        const pr = finishJS(c, h, I); stats.prep.push(now() - t0); return pr;
+      }
       // 長筆網路：GPU 的一條執行緒一個一個讀權重很慢（一次讀取約 8 奈秒），所以每一步拆成四個 dispatch，讓每條執行緒只做很短的事：
       //   x（輸入層，每個單元一條）→ GRU（每個單元一條，各算 6 個長度 H 的內積）→ logits（每一格一條）→ 照先抽好的亂數挑一格（每條長筆一條）
       let long = null;
@@ -303,9 +340,10 @@ const NB: u32 = ${NBL}u;
   var e: array<f32, ${NBL}>; var mx = -1e30;
   for (var k = 0u; k < NB; k++) { e[k] = LG[m * NB + k]; mx = max(mx, e[k]); }
   var sum = 0.0; for (var k = 0u; k < NB; k++) { e[k] = exp(e[k] - mx); sum += e[k]; }
-  var u = LI[${MM}u + m * ${TT}u + j] * sum; var b = 0u;
-  for (; b < NB - 1u; b++) { u -= e[b]; if (u <= 0.0) { break; } }
-  BI[m * ${TT}u + j] = b; ST[2u * m] = b; ST[2u * m + 1u] = j + 1u;
+  var u = LI[${MM}u + m * ${TT}u + j] * sum; var b = 0u; var mg = u;     // mg：離最近的邊界多遠
+  for (; b < NB - 1u; b++) { let before = u; u -= e[b]; if (u <= 0.0) { mg = min(before, -u); break; } mg = u; }
+  var flag = 0u; if (mg < ${cfg.longEps || 3e-6} * sum) { flag = 256u; }     // 太近：float32 和 CPU 可能挑到不同的格子，這一條用到時改用 JS 重算
+  BI[m * ${TT}u + j] = b | flag; ST[2u * m] = b; ST[2u * m + 1u] = j + 1u;
 }`;
         const xp = pipe(xCode), gp = pipe(gruCode), lgp = pipe(logCode), sp = pipe(smpCode);
         const xbg = group(xp, [WL, STB, LI, XB]), gbg = [group(gp, [WL, XB, HA, HB]), group(gp, [WL, XB, HB, HA])], lbg = [group(lgp, [WL, HB, LG]), group(lgp, [WL, HA, LG])], sbg = group(sp, [LG, STB, LI, BI]);
@@ -326,13 +364,13 @@ const NB: u32 = ${NBL}u;
             }
             ps.end(); enc.copyBufferToBuffer(BI, 0, RL, 0, M * TT * 4); dev.queue.submit([enc.finish()]);
             await RL.mapAsync(GPUMapMode.READ, 0, M * TT * 4); const y = new Int32Array(RL.getMappedRange(0, M * TT * 4).slice(0)); RL.unmap();
-            for (let m = 0; m < M; m++) out.push(y.subarray(m * TT, (m + 1) * TT));
+            for (let m = 0; m < M; m++) out.push(y.subarray(m * TT, (m + 1) * TT));     // 有記號（> 255）的那幾條，step 用到時才用 JS 重算
             stats.long.push(now() - t0); stats.longN.push(M);
           }
           return out;
         };
       }
-      GPU = { prep, long, device: dev, adapter: ad };
+      GPU = { prep, prepX, long, device: dev, adapter: ad };
     }
 
     // ---------- 一筆（照 11/hand.js 的 step） ----------
@@ -358,11 +396,12 @@ const NB: u32 = ${NBL}u;
     }
     const flowHead = (z, hd, geo, mode) => lin(Ls.f2, lin(Ls.f1, cat(z, onehot(hd, 2), Float32Array.from(geo), onehot(mode, SZ[0])), true), false);
     const k32 = pts => { const q = A.resampleK(pts, true); const out = []; for (let k = 0; k < K; k++) out.push([q[2 * k], q[2 * k + 1]]); return { q, out }; };
-    const pickB = opt => { const b = opt.backend || cfg.backend || (GPU ? 'gpu' : 'js'); return b === 'gpu' ? GPU : JS; };
+    const GPUX = GPU && { prep: GPU.prepX, long: GPU.long };     // 'gpux'：和 CPU 版逐位元相同的做法
+    const pickB = opt => { const b = opt.backend || cfg.backend || (GPU ? 'gpu' : 'js'); return b === 'gpu' ? GPU : b === 'gpux' ? GPUX : JS; };
 
     async function step(c, opt = {}) {
       const B = pickB(opt), ORDER = opt.order || cfg.order || 'batch';
-      const pr = opt.t && opt.r ? opt : await B.prep(c), t = pr.t, r = pr.r, prev = c.hist[c.hist.length - 1], tR = now();
+      const pr = opt.t && opt.r ? opt : await hold(opt, B.prep(c)), t = pr.t, r = pr.r, prev = c.hist[c.hist.length - 1], tR = now();
       let tLong = 0;
       let hd = Math.random() < r.pc ? 0 : 1;
       if (opt.forceDetail) hd = 1;
@@ -421,6 +460,7 @@ const NB: u32 = ${NBL}u;
         return cd;
       };
       const setLong = (cd, bins) => {     // 18/long.js 的 shape 後半：照每一步轉多少走出整條
+        for (let j = 0; j < LJ.T; j++) if (bins[j] > 255) { stats.redo++; bins = LJ.bins(cd.c0, cd.U); break; }
         let a = cd.a0, x = 0, y = 0; const P = [[0, 0]]; x += Math.cos(a); y += Math.sin(a); P.push([x, y]);
         for (let j = 0; j < LJ.T; j++) { a += (bins[j] + .5) / LJ.NB * 2 * Math.PI - Math.PI; x += Math.cos(a); y += Math.sin(a); P.push([x, y]); }
         let m = 1e-6; for (const q of P) m = Math.max(m, Math.abs(q[0]), Math.abs(q[1]));
@@ -437,9 +477,17 @@ const NB: u32 = ${NBL}u;
         if (VIS19) { const sc = (inside >= .8 ? 1 : 0) + (grp === 1 && c.bgdark > .5 ? 1 : under(c, pts)); if (!best || sc > best.sc) best = { pts, v, st, sc, long: cd.bins }; return false; }
         best = { pts, v, st, long: cd.bins }; return inside >= .8;
       };
-      const runLong = async list => { const t0 = now(), bins = await B.long(list); list.forEach((cd, i) => setLong(cd, bins[i])); tLong += now() - t0; };
-      if (ORDER === 'cpu') { for (let tr = 0; tr < NTRY; tr++) { const cd = draw(); if (cd.lw != null) await runLong([cd]); if (fin(cd)) break; } }
-      else { const cds = []; for (let tr = 0; tr < NTRY; tr++) cds.push(draw()); const ll = cds.filter(cd => cd.lw != null); if (ll.length) await runLong(ll); for (const cd of cds) if (fin(cd)) break; }
+      const runLong = async list => { const t0 = now(), bins = await hold(opt, B.long(list)); list.forEach((cd, i) => { cd.raw = bins[i]; }); tLong += now() - t0; };
+      const fin1 = cd => { if (cd.raw) { setLong(cd, cd.raw); cd.raw = null; } return fin(cd); };
+      if (ORDER === 'cpu') { for (let tr = 0; tr < NTRY; tr++) { const cd = draw(); if (cd.lw != null) await runLong([cd]); if (fin1(cd)) break; } }
+      else {
+        const R0 = Math.random, log = [], ends = [], cds = [];
+        Math.random = () => { const v = R0(); log.push(v); return v; };
+        try { for (let tr = 0; tr < NTRY; tr++) { cds.push(draw()); ends.push(log.length); } } finally { Math.random = R0; }
+        const ll = cds.filter(cd => cd.lw != null); if (ll.length) await runLong(ll);
+        let used = cds.length - 1; for (let k = 0; k < cds.length; k++) if (fin1(cds[k])) { used = k; break; }
+        pushback(log.slice(ends[used]));
+      }
       const { pts, v } = best;
       const LQ = !L20 && c.x17 && c.x17.on.len18 && root.INK_C18 && root.INK_C18.len_q;
       if (LQ) lenMap(pts, LQ);
@@ -534,6 +582,14 @@ const NB: u32 = ${NBL}u;
       return out;
     }
 
+    async function selfCheck() {     // 這張顯示卡算的 c1–c4 和 CPU 版是不是逐位元相同（不同的話 'gpux' 也不會和 CPU 版畫出同一張）
+      if (!GPU) return false;
+      const c = HC.canvas(1200, 900); for (let k = 0; k < GG; k++) { c.occ[k] = (k * 7 % 11) < 3 ? 1 : 0; c.last[k] = (k * 5 % 13) < 2 ? 1 : 0; c.cnt[k] = c.occ[k] * (1 + k % 3); }
+      if (PLAN) HC.setPlan(c, Array.from({ length: PB * PB }, (_, k) => (k % 5) / 5), 1, 1);
+      const a = HC.trunk(c).h, b = (await GPU.prepX(c)).t.h; stats.prep.length = 0;
+      for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) return false;
+      return true;
+    }
     // ---------- 自己畫一整張（apprentice/hand.js 的 generate，改成等 backend）
     async function generate(D, makeHoles, opt = {}) {
       const B = pickB(opt), canvas = HC.canvas, add = HC.add, setPlan = HC.setPlan, SL = HW.stop;
@@ -588,12 +644,12 @@ const NB: u32 = ${NBL}u;
       let composedAt = null, stop = null; const pstop = [];
       const learned = opt.stop === 'learned' && SL;
       for (let n = 1; n < maxN; n++) {
-        const pr_ = await B.prep(c), t = pr_.t, r = pr_.r;
+        const pr_ = await hold(opt, B.prep(c)), t = pr_.t, r = pr_.r;
         if (learned) {
           const ps = HC.stopP(t, r, holes.r().r, opt.bias); pstop.push(ps);
           if (n >= (opt.minLearned || 2) && Math.random() < ps) { stop = T('hand.learned', { n, p: (ps * 100).toFixed(0) }); break; }
         }
-        const s = await step(c, { backend: opt.backend, order: opt.order, forceDetail: !late && composedAt !== null, stretch: opt.stretch, t, r, heat: opt.heat });
+        const s = await step(c, { backend: opt.backend, order: opt.order, pause: opt.pause, resume: opt.resume, forceDetail: !late && composedAt !== null, stretch: opt.stretch, t, r, heat: opt.heat });
         add(c, s); holes.add(s.pts); grow(s.pts);
         const recent = c.hist.slice(-3).map(x => x.pc), pcAvg = recent.reduce((a, b) => a + b, 0) / recent.length;
         const span = Math.min((bx1 - bx0) / (2 * hx), (by1 - by0) / (2 * hy));
@@ -604,7 +660,7 @@ const NB: u32 = ${NBL}u;
       return { nop18: !!c.nop18, pq18: !!(opt.c17 && opt.c17.on.pstd18), sq18: !!(opt.c17 && opt.c17.on.spd18), w, h, kind, late, flip, src: src.id, strokes: c.hist, composedAt, stop, pstop, plan: c.plan, comp: PLAN ? Math.fround(inputs(c).comp) : null, bg, pal: c.x17 ? [...c.x17.pal] : null, fix17: !!opt.c17, still17: !!(opt.c17 && opt.c17.on.still) };
     }
     const info = GPU && GPU.adapter.info ? { vendor: GPU.adapter.info.vendor, architecture: GPU.adapter.info.architecture, device: GPU.adapter.info.device, description: GPU.adapter.info.description } : null;
-    return { step, generate, prep: (c, opt = {}) => pickB(opt).prep(c), long: (items, opt = {}) => pickB(opt).long(items), stats, info, hasGPU: !!GPU, device: GPU ? GPU.device : null, longT: LJ ? LJ.T : 0, canvas: HC.canvas, add: HC.add, setPlan: HC.setPlan, stopP: HC.stopP, dens8: HC.dens8 };
+    return { step, generate, prep: (c, opt = {}) => pickB(opt).prep(c), long: (items, opt = {}) => pickB(opt).long(items), stats, info, selfCheck, hasGPU: !!GPU, device: GPU ? GPU.device : null, longT: LJ ? LJ.T : 0, canvas: HC.canvas, add: HC.add, setPlan: HC.setPlan, stopP: HC.stopP, dens8: HC.dens8 };
   }
   root.HandNetGPU = { make };
 })(window);
