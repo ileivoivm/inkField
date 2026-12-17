@@ -305,8 +305,8 @@ body.nobtn #paint { display: none; }
         rec = await window.inkfieldAutoPaintGenerate(null, { wild: wv, seed: sd }); LOAD.set(85);
         try { const u = new URL(location.href); u.searchParams.set('seed', String(rec.autoPaint.seed)); u.searchParams.delete('crazy'); if (wv > 0 || u.searchParams.has('wild')) u.searchParams.set('wild', String(wv)); history.replaceState(null, '', u); } catch (e) {}
         // 觀賞用：不顯示引擎的文字記錄、格線、路徑預覽，鏡頭不動
-        // 學徒畫的：每一筆都顯示格線框（引擎的 Grid 開關打開）；文字記錄、路徑預覽不顯示，鏡頭不動
-        rec.initialPanelToggles = Object.assign({}, rec.initialPanelToggles, { screenText: false, showGridOverlay: true, showFuturePathPreview: false, doMoving: false });
+        // 學徒畫的：每一筆都顯示格線框和路徑預覽（引擎的 Grid、Path 開關打開）；文字記錄不顯示，鏡頭不動
+        rec.initialPanelToggles = Object.assign({}, rec.initialPanelToggles, { screenText: false, showGridOverlay: true, showFuturePathPreview: true, doMoving: false });
         localStorage.setItem(key, JSON.stringify(rec)); src = 'local:' + key;
       }
       const f = document.createElement('iframe');
@@ -371,7 +371,7 @@ body.nobtn #paint { display: none; }
   // ── 光影：樹影搖晃（WebGL，半解析度，multiply 蓋住整個畫面）──────────────────
   // SPEED 晃動速度、BLUR 模糊（0–1）、STR 影子濃淡（0–1）、ANG 光的角度（度）、FADE 畫作上的影子比牆上淡多少、
   // LIFT 畫作上的影子往右下偏幾個像素（像畫紙微微浮在留白上；0＝不偏）
-  const VIEW_VER = '2026-12-17 r52';      // 這一頁的版本，?debug=1 會顯示；改頁面時跟 sw.js 的 CACHE_VERSION 一起改
+  const VIEW_VER = '2026-12-17 r53';      // 這一頁的版本，?debug=1 會顯示；改頁面時跟 sw.js 的 CACHE_VERSION 一起改
   const INFO = { webgl: '還沒開始 not started', shader: '', renderer: '', highp: '', reduce: false, forced: false };
   const LIGHT = { SPEED: 0.12, BLUR: 0.55, STR: 0.30, ANG: -28, FADE: 0.15, LIFT: 2.5, SCALE: 0.5 };
   (function light() {
