@@ -13,6 +13,7 @@
   'use strict';
   const BASE = (document.currentScript && document.currentScript.src || 'apprentice/auto-paint.js').replace(/[^/]*$/, '');
   const VER = '5';
+  const MODEL = '20j-s1';     // 模型＋設定的名字，和 seed 一起寫進錄影檔；換模型或改設定時要改，因為同一個 seed 會變成另一張
   const FILES = ['duet.js', 'scene.js', 'seq.js', 'phase.js', 'apprentice.js', 'auto-data.js', 'auto.js', 'brush-lib.js', 'brush.js', 'brush-net.js',
     'hand-weights.js', 'hand.js', 'ptex.js', 'c17.js', 'c18.js', 'long-weights.js', 'long.js'];
   // 20j (2026-12-16, replaces 19v): the 20j weights, drawn with the same settings as 19v — the way 18 does, plus two rules for white and BG strokes
@@ -114,19 +115,36 @@
   }
   // One whole picture as an inkField recording (does not touch the canvas).
   // size = [width, height] keeps that paper; without it the apprentice picks a paper size itself.
-  // go = { wild: 0–1 }（可省略）
+  // go = { wild: 0–1, seed: 0–4294967295 }（都可省略）
+  // seed：同一個 seed（加上同樣的 wild、紙的大小、模型版本）會得到同一組筆畫。沒給就抽一個。產生期間 apprentice/ 裡所有的 Math.random 都改走這個種子，產生完還原。
+  // 只保證筆畫相同（錄影檔的 events）；引擎畫出來的墨，顆粒細節每次播放會略有不同。
+  // seed: the same seed (with the same wild, paper size and model version) gives the same strokes. During generation every Math.random in apprentice/ draws from it.
+  const newSeed = () => { try { return crypto.getRandomValues(new Uint32Array(1))[0]; } catch (e) { return Math.floor(Math.random() * 4294967296) >>> 0; } };
+  const seedOf = v => (v != null && v !== '' && isFinite(+v) && +v >= 0) ? (Math.floor(+v) >>> 0) : null;
+  function seeded(seed, fn) {
+    const orig = Math.random; let a = seed >>> 0;
+    Math.random = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };   // mulberry32
+    try { return fn(); } finally { Math.random = orig; }
+  }
   async function generate(size, go) {
+    const given = seedOf(go && go.seed), seed = given != null ? given : newSeed();
     const wild = cl(+(go && go.wild) || 0, 0, 1), log = { wild, off: 0, paper: 'mine', gold: 0, silver: 0 };
     const m = await load(), W = window, opt = { max: 200, stretch: 4, stop: 'learned', bias: STOP_BIAS, c17: { data: W.INK_C17, on: ON, wb: WB } };
     if (size && size[0] > 0 && size[1] > 0) { const r = size[0] / size[1]; opt.size = [Math.round(size[0]), Math.round(size[1])]; opt.kind = r > 1.1 ? 'land' : r < 0.9 ? 'port' : 'square'; }
-    let work;
-    if (wild > 0) W.INK_WILD = { temp: 1 + 0.9 * wild, ztemp: 1 + 0.7 * wild, bg: wildPaper(wild, log) };
-    try { work = m.H.generate(W.INK_AUTO, m.AUTO.makeHoles, opt); } finally { delete W.INK_WILD; }
-    if (wild > 0) wildStrokes(work, wild, log);
-    const rec = m.BN.toInkField(work, W.INK_BRUSH);
-    if (wild > 0) { wildMetal(rec, wild, log); rec.wild = log; }
+    const { work, rec } = seeded(seed, () => {      // 這一段是同步的，中間不會有別的程式用到被換掉的 Math.random
+      let work;
+      if (wild > 0) W.INK_WILD = { temp: 1 + 0.9 * wild, ztemp: 1 + 0.7 * wild, bg: wildPaper(wild, log) };
+      try { work = m.H.generate(W.INK_AUTO, m.AUTO.makeHoles, opt); } finally { delete W.INK_WILD; }
+      if (wild > 0) wildStrokes(work, wild, log);
+      const rec = m.BN.toInkField(work, W.INK_BRUSH);
+      if (wild > 0) { wildMetal(rec, wild, log); rec.wild = log; }
+      return { work, rec };
+    });
     rec.originalFileName = 'inkfield-auto-paint.json';
-    rec.generatedBy = 'inkField apprentice 20j-s1';
+    rec.generatedBy = 'inkField apprentice ' + MODEL;
+    // 叫回這一張需要的全部東西 Everything needed to get this picture back
+    rec.autoPaint = { seed, wild, size: opt.size || null, model: MODEL, codeVersion: VER, settings: { weights: '20j', on: ON, wb: WB, c19k: C19K, stemp: STEMP, c20b: C20B, stopBias: STOP_BIAS } };
+    try { console.log('[auto-paint] seed ' + seed + (wild ? ' wild ' + wild : '') + ' model ' + MODEL); } catch (e) {}
     return { work, rec };
   }
   // Hand the recording to the engine. Same paper size: play it right here. Another paper size: the canvas can only be
@@ -157,6 +175,8 @@
 
   // opt.keepSize: true = keep the current paper, false = let the apprentice pick; default: keep it when the canvas has your strokes.
   // opt.confirm: false = do not ask before clearing your strokes (the button asks).
+  // opt.seed, opt.wild: see generate(). The seed that was used comes back in the result and is printed in the console.
+  // 主頁網址帶 &seed=123 時，按鈕第一次按下會用它（之後每按一次是新的 seed）。
   async function autoPaint(opt) {
     opt = opt || {};
     if (busy) return { ok: false, error: 'busy' };
@@ -166,10 +186,12 @@
       const yours = hasYours();
       if (yours && opt.confirm !== false && !window.confirm('Auto Paint clears the strokes on the canvas and paints a new picture on the same paper.\n自動繪畫會清掉畫布上的筆，在同一張紙上畫新的一張。\n\nOK — paint 開始畫\nCancel — keep my picture 留著我的畫')) return { ok: false, cancelled: true, error: 'cancelled' };
       const keep = opt.keepSize != null ? !!opt.keepSize : yours;
-      const { work, rec } = await generate(keep && typeof width !== 'undefined' ? [width, height] : null);
+      let seed = seedOf(opt.seed);
+      if (seed == null && !urlSeedUsed) { urlSeedUsed = true; try { const mm = /[?&]seed=(\d+)/.exec(location.search); if (mm) seed = seedOf(mm[1]); } catch (e) {} }
+      const { work, rec } = await generate(keep && typeof width !== 'undefined' ? [width, height] : null, { seed, wild: opt.wild });
       try { sessionStorage.setItem(OWN, '1'); } catch (e) {}
       label('Painting 畫圖中…', true);
-      const out = { canvasSize: rec.canvasSize, strokes: work.strokes.length }, json = JSON.stringify(rec);
+      const out = { canvasSize: rec.canvasSize, strokes: work.strokes.length, seed: rec.autoPaint.seed }, json = JSON.stringify(rec);
       return Object.assign(out, play(rec, json));
     } catch (e) {
       console.error('[auto-paint]', e);
@@ -179,6 +201,7 @@
       setTimeout(() => label(LABEL, false), 1500);
     }
   }
+  let urlSeedUsed = false;
   window.inkfieldAutoPaint = autoPaint;
   window.inkfieldAutoPaintGenerate = (size, go) => generate(size, go).then(x => x.rec);
   function wire() { const b = btn(); if (b && !b.__wired) { b.__wired = true; b.addEventListener('click', async () => { const r = await autoPaint(); if (!r.ok && !r.cancelled) label('Auto Paint failed 失敗：' + r.error, false); }); } }
