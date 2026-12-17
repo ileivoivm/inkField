@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>inkField — 畫一件作品 Paint a Work</title>
+<meta name="description" content="觀賞模式：按一下，學徒自己畫完一整張水墨。Viewing mode: press once and the apprentice paints a whole ink work by itself.">
+<meta name="theme-color" content="#cfcfcd">
+<style>
+/* ── 可以換的東西 / things you can change ─────────────────────────────
+   牆 wall:        --view-bg-image（檔案放在 view/ 資料夾），或在網址加 ?bg=檔案路徑。
+   光影 light:     兩層，都用 multiply 蓋在整個畫面最上層、填滿視窗、不跟作品縮放：
+                   (1) --view-light-image：靜態的光影圖，帶紙的質感，讓紙面看起來有紋路；
+                   (2) 程式畫的樹影（最下面的 shader），會慢慢搖。速度、模糊、濃淡、角度在最下面的 LIGHT 設定。
+                   網址加 ?light=0 兩層都關掉。
+   掛某一件作品:   網址加 ?id=作品編號（藝廊 gallery/ 的編號），就把那一件掛上牆、照原本錄下的筆畫重播，不是學徒新畫。
+                   藝廊作品頁的 Wall 按鈕就是開到這裡。這時下面沒有按鈕（手機要先按一次「播放 Play」），回藝廊用瀏覽器的返回。
+   診斷 debug:     網址加 ?debug=1，左上角顯示樹影有沒有在跑、為什麼沒跑（WebGL、減少動態、快取版本）。
+                   網址加 ?motion=1：系統開了「減少動態」也照樣讓樹影動。
+   留白 mat:       --mat-ratio：作品四周白色留白的寬度（佔作品寬的比例），--mat-color 顏色。
+   畫框 frame:     --frame-color 顏色，--frame-ratio 粗細（佔作品短邊的比例）。 */
+:root {
+  --view-bg-color: #cfcfcd;
+  --view-bg-image: url("../view/Comfybg.jpg");
+  --view-bg-size: cover;
+  --view-bg-position: center;
+  --view-light-image: url("../view/light-bands.jpg");
+  --work-scale: 0.9;                        /* 作品連留白、畫框在視窗裡的整體大小（1＝放到最滿） */
+  --mat-ratio: 0.083333;                    /* 1/12 */
+  --mat-color: #f3f2ed;
+  --paper-color: #efede6;                   /* 還沒畫之前，框裡那張空白紙的顏色 */
+  --bevel-ratio: 0.11;                      /* 紙卡切口的寬度（佔畫框粗細的比例） */
+  --frame-color: #0c0c0c;
+  --frame-ratio: 0.022;
+  --button-space: 84px;                     /* 下面留給按鈕的高度 */
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--view-bg-color) var(--view-bg-image) var(--view-bg-position) / var(--view-bg-size) no-repeat fixed;
+  color: #1b1b1a; overflow: hidden;
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+#stage { position: fixed; inset: 0 0 var(--button-space) 0; display: flex; align-items: center; justify-content: center; }
+/* 畫框：黑、細、沒有花紋；裡面一圈白色留白，再裡面才是作品。大小由下面的程式照作品比例和視窗算，一起縮放 */
+#frame {
+  --u: 12px;                                /* 畫框粗細（程式照縮放設定）；影子和反光都照它算，跟作品一起縮放 */
+  position: relative; display: none; flex: none;
+  /* 框上的反光：光從左上來，上邊和左邊亮一點，往右下暗回去 */
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, .30) 0%, rgba(255, 255, 255, .10) 18%, rgba(255, 255, 255, 0) 42%, rgba(255, 255, 255, 0) 80%, rgba(255, 255, 255, .07) 100%),
+    var(--frame-color);
+  /* 框緣的亮線和暗線；框投在牆上的影子：偏右下、柔和（貼牆的一層深一點，遠的一層淡而散） */
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, .45), inset -1px -1px 0 rgba(0, 0, 0, .65),
+    calc(var(--u) * .18) calc(var(--u) * .28) calc(var(--u) * .5) rgba(0, 0, 0, .30),
+    calc(var(--u) * .9) calc(var(--u) * 1.4) calc(var(--u) * 2.4) rgba(0, 0, 0, .26),
+    calc(var(--u) * 2) calc(var(--u) * 3) calc(var(--u) * 5.5) rgba(0, 0, 0, .14);
+}
+#frame.on { display: block; }
+/* 留白是一張紙卡：表面由左上往右下一點光澤；框的內緣在紙卡左上投一點影子 */
+#mat {
+  position: absolute;
+  background: linear-gradient(135deg, rgba(255, 255, 255, .85) 0%, rgba(255, 255, 255, .25) 30%, rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, .045) 100%), var(--mat-color);
+  box-shadow: inset calc(var(--u) * .22) calc(var(--u) * .32) calc(var(--u) * .6) rgba(0, 0, 0, .24), inset 1px 1px 1px rgba(0, 0, 0, .25);
+}
+/* 紙卡的厚度：開窗的切口是一圈斜面。光從左上來，所以下邊和右邊的斜面亮、上邊和左邊的斜面暗，
+   上、左切口再往作品上投一條細影子。寬度由程式照畫框粗細設定（--bevel-ratio），跟作品一起縮放 */
+#bevel {
+  position: absolute; z-index: 3; pointer-events: none; box-sizing: border-box; border-style: solid; border-width: 1px;
+  border-color: #cfccc3 #fffefa #fffefa #cfccc3;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .07), inset calc(var(--u) * .08) calc(var(--u) * .1) calc(var(--u) * .2) rgba(0, 0, 0, .30), inset 1px 1px 0 rgba(0, 0, 0, .18);
+}
+#art { position: absolute; overflow: hidden; background: var(--paper-color); }
+/* 光影：最上層，multiply，蓋住牆、框、留白、作品；填滿視窗，不跟作品縮放；不擋滑鼠 */
+#light { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; mix-blend-mode: multiply; display: block; }
+#art iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; opacity: 0; transition: opacity .6s ease; }
+#art iframe.show { opacity: 1; }
+/* 簽名：學徒畫完後，簽在紙卡（留白）的右下角，離紙卡右邊和下邊一樣遠：inkField logo（動畫 GIF，循環）。高度 = 畫紙短邊的 1/20（JS 算）。GIF 是白底黑墨，用 multiply 讓白底消失 */
+#sign { position: absolute; z-index: 2; width: auto; pointer-events: none; opacity: 0; transition: opacity 1.2s ease; mix-blend-mode: multiply; }
+#sign.on { opacity: .9; }
+/* 原本的光影圖：留著，它帶紙的質感，讓紙面看起來有紋路；一樣 multiply 蓋住整個畫面，在樹影下面一層 */
+#grain { position: fixed; inset: 0; z-index: 4; pointer-events: none; mix-blend-mode: multiply; background: var(--view-light-image) center / cover no-repeat; }
+#bar { position: fixed; left: 0; right: 0; bottom: 0; height: var(--button-space); display: flex; align-items: center; justify-content: center; padding-bottom: env(safe-area-inset-bottom); z-index: 6; }
+#paint {
+  font: inherit; font-size: 15px; letter-spacing: .08em; color: #1b1b1a; background: rgba(255, 255, 255, .5);
+  border: 1px solid rgba(27, 27, 26, .7); border-radius: 0; min-height: 44px; padding: 10px 26px; cursor: pointer;
+  transition: background .2s, color .2s, opacity .2s;
+}
+@media (hover: hover) { #paint:hover:not(:disabled) { background: #1b1b1a; color: #f6f5f1; } }   /* 觸控螢幕按過之後不要一直停在反白 */
+#paint:focus-visible { outline: 2px solid #1b1b1a; outline-offset: 3px; }
+#paint:disabled { opacity: .5; cursor: default; }
+/* 準備中：畫面中間一筆慢慢畫出來的墨圈和進度；準備好就淡出 */
+#paint[hidden] { display: none; }
+/* 隱藏功能：按 H 出現的「我 ↔ 瘋狂」滑桿（0 = 平常的我，1 = 喝醉的我），下一張開始生效 */
+#wild { position: fixed; left: 50%; bottom: calc(var(--button-space) + 10px); transform: translateX(-50%); z-index: 7; display: flex; align-items: center; gap: 12px;
+  padding: 10px 16px; background: rgba(246,245,241,.92); color: #1b1b1a; font: 13px/1 system-ui, sans-serif; letter-spacing: .04em; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
+#wild[hidden] { display: none; }
+/* 按 D：把「畫一件作品」按鈕藏起來（再按一次回來），只留牆和畫 */
+body.nobtn #paint { display: none; }
+#wild input { width: min(46vw, 320px); accent-color: #1b1b1a; }
+#wild output { width: 2.6em; text-align: right; font-variant-numeric: tabular-nums; }
+#paint { max-width: 92vw; }
+#debug { position: fixed; left: 8px; top: 8px; z-index: 9; max-width: min(92vw, 560px); padding: 8px 10px; background: rgba(0, 0, 0, .82); color: #e8ffe8; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-all; pointer-events: none; }
+#loading {
+  position: fixed; left: 50%; top: calc((100% - var(--button-space)) / 2); transform: translate(-50%, -50%); z-index: 7;
+  width: 168px; height: 168px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  background: rgba(246, 245, 241, .9); box-shadow: 0 6px 24px rgba(0, 0, 0, .16); color: rgba(24, 22, 20, .72);
+  font-size: 12px; letter-spacing: .06em; text-align: center; opacity: 0; pointer-events: none; transition: opacity .35s;
+}
+#loading.on { opacity: 1; }
+#loading canvas { width: 96px; height: 96px; display: block; }
+#loading b { font-weight: 500; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { #art iframe, #paint { transition: none; } }
+#infer { position: fixed; left: 12px; top: 12px; z-index: 8; display: flex; gap: 6px 8px; align-items: center; flex-wrap: wrap; max-width: calc(100vw - 24px); font: 13px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1b1b1a; background: rgba(246, 245, 241, .88); padding: 6px 8px; border-radius: 8px; }
+#infer button { font: inherit; min-height: 32px; padding: 2px 12px; border: 1px solid #1b1b1a; background: transparent; color: inherit; border-radius: 6px; cursor: pointer; }
+#infer button[aria-pressed=true] { background: #1b1b1a; color: #f6f5f1; }
+#infer button:disabled { opacity: .4; cursor: default; }
+#infer output { font-variant-numeric: tabular-nums; }
+body.nobtn #infer { display: none; }
+</style>
+</head>
+<body>
+<main id="stage" aria-live="polite">
+  <div id="frame"><div id="mat"><div id="art"></div><img id="sign" alt="inkField" hidden><div id="bevel"></div></div></div>
+</main>
+<div id="grain" aria-hidden="true"></div>
+<canvas id="light" aria-hidden="true"></canvas>
+<div id="loading" role="status" aria-live="polite"><canvas aria-hidden="true"></canvas><span>準備中 Preparing</span><b id="loading-pct">0%</b></div>
+<div id="wild" hidden><span>我 Me</span><input id="wild-range" type="range" min="0" max="1" step="0.01" value="0" aria-label="我 Me ↔ 瘋狂 Wild"><span>瘋狂 Wild</span><output id="wild-out">0.00</output></div>
+<!-- view-gpu：和 view/ 一樣的頁面，多一個「推論用 CPU 還是 WebGPU」的切換和每筆毫秒數。The same page as view/, plus a CPU / WebGPU switch for the apprentice's inference and the time per stroke. -->
+<div id="infer" role="group" aria-label="推論 Inference"><button type="button" data-infer="cpu" aria-pressed="false">CPU</button><button type="button" data-infer="gpu" aria-pressed="true">WebGPU</button><output id="infer-out" aria-live="polite">推論 Inference</output></div>
+<div id="bar"><button id="paint" type="button">畫一件作品 Paint a Work</button></div>
+
+<script src="auto-paint-gpu.js?v=1"></script>
+<script>
+'use strict';
+// 觀賞模式 Viewing mode
+// 按一下：學徒（apprentice/，20j）想好一整張 → 交給框裡的 inkField 引擎用墨畫出來。再按一下換新的一張。
+// 每一張有自己的紙張大小。換紙時這一頁不重新載入：框裡換一個新的畫布（引擎在框裡重新起一個，照新的紙），
+// 舊的那張留到新的準備好才換掉。
+(function () {
+  const $ = id => document.getElementById(id);
+  const frame = $('frame'), mat = $('mat'), art = $('art'), bevel = $('bevel'), btn = $('paint'), stage = $('stage');
+  const ENGINE = '../index.html';
+  const LABEL = '畫一件作品 Paint a Work', LOADING = '準備中 Preparing…', FAILED = '沒有成功，再按一次 Failed — press again';
+  let size = null, busy = false, current = null;
+  // 隱藏功能：按 H 開關滑桿。只有「畫一件作品」用得到（?id= 是播別人畫好的作品，沒有這個功能）
+  const WILD = (() => {
+    const box = document.getElementById('wild'), rng = document.getElementById('wild-range'), out = document.getElementById('wild-out');
+    const show = () => { out.textContent = (+rng.value).toFixed(2); };
+    // 網址 ?wild=0.5（0–1，也收 ?crazy=）：打開就套用，不用按 H；沒帶就是 0。滑桿和網址互相同步。
+    try { const q = new URLSearchParams(location.search), v = parseFloat(q.get('wild') != null ? q.get('wild') : q.get('crazy')); if (isFinite(v)) rng.value = String(Math.max(0, Math.min(1, v))); } catch (e) {}
+    show();
+    rng.addEventListener('input', () => {
+      show();
+      try { const u = new URL(location.href); u.searchParams.delete('crazy'); u.searchParams.set('wild', String(+rng.value)); history.replaceState(null, '', u); } catch (e) {}
+    });
+    const onKey = e => {
+      if (e.key !== 'h' && e.key !== 'H') return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || WORK_ID) return;
+      e.preventDefault(); e.stopPropagation(); box.hidden = !box.hidden; if (!box.hidden) rng.focus();
+    };
+    // 按 D：藏起／顯示「畫一件作品」按鈕（展示用；自動下一件照常）
+    const onKeyD = e => { if (e.key !== 'd' && e.key !== 'D') return; if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return; e.preventDefault(); e.stopPropagation(); document.body.classList.toggle('nobtn'); };
+    const both = e => { onKey(e); onKeyD(e); };
+    window.addEventListener('keydown', both, true);
+    return { value: () => +rng.value || 0, onKey: both };
+  })();
+  // 手機：引擎在觀眾模式預設會擋手機（顯示「Please use a tablet or computer」），除非網址帶 _phone:1，表示是觀眾自己按的。
+  // 這一頁的作品都是按了按鈕才開始，所以手機一律帶 _phone:1，並用 _pix:1（1 倍像素密度；預設 2 倍，手機的顯示記憶體撐不住）。
+  const IS_PHONE = /Mobi|Android|iPhone|iPod/i.test(navigator.userAgent || '') && !/iPad/i.test(navigator.userAgent || '');
+  // 電腦：像素密度 2.5 倍（引擎預設 2 倍），畫面細一點。iPad（含自稱 Mac 的 iPadOS）維持引擎預設，手機維持 1 倍。
+  const IS_TABLET = /iPad/i.test(navigator.userAgent || '') || (/Macintosh/i.test(navigator.userAgent || '') && navigator.maxTouchPoints > 1);
+  const PIX = IS_PHONE ? '&_pix:1_phone:1' : IS_TABLET ? '' : '&_pix:2.5';
+  const PHONE_FAIL = '這支手機跑不動，請用平板或電腦 This phone can’t run it — try a tablet or computer';
+  // ?id=作品編號：掛藝廊裡的那一件（照原本錄下的筆畫重播），不是學徒新畫
+  let WORK_ID = null; try { const v = new URLSearchParams(location.search).get('id'); if (v && /^[\w-]{1,40}$/.test(v)) WORK_ID = v; } catch (e) {}
+  const PLAY = '播放 Play';
+  let workRec = null, workPath = null;
+
+  // 底圖：?bg=路徑（相對這一頁）或 CSS 變數 --view-bg-image
+  try {
+    const q = new URLSearchParams(location.search), bg = q.get('bg');
+    if (bg && /^[\w./%-]+$/.test(bg)) document.documentElement.style.setProperty('--view-bg-image', 'url("' + bg + '")');
+    if (q.get('light') === '0') { $('light').style.display = 'none'; $('grain').style.display = 'none'; }       // ?light=0：不要光影
+  } catch (e) {}
+
+  // 畫框＋作品整個放進視窗：等比縮放、置中；視窗改大小時重算
+  function layout() {
+    if (!size) return;
+    const cs = getComputedStyle(document.documentElement);
+    const ratio = parseFloat(cs.getPropertyValue('--frame-ratio')) || 0.022, mr = parseFloat(cs.getPropertyValue('--mat-ratio')); 
+    const box = stage.getBoundingClientRect(), m = Math.min(innerWidth, innerHeight) * 0.04;
+    const availW = Math.max(40, box.width - 2 * m), availH = Math.max(40, box.height - 2 * m);
+    const t0 = Math.min(size.w, size.h) * ratio;                       // 畫框粗細（作品的像素單位）
+    const m0 = size.w * (isFinite(mr) ? mr : 1 / 12);                  // 留白寬度＝作品寬的 1/12，四邊一樣
+    const ws = parseFloat(cs.getPropertyValue('--work-scale'));
+    const s = Math.min(availW / (size.w + 2 * (m0 + t0)), availH / (size.h + 2 * (m0 + t0))) * (ws > 0 && ws <= 1 ? ws : 1);
+    const w = Math.floor(size.w * s), h = Math.floor(size.h * s), t = Math.max(2, Math.round(t0 * s)), p = Math.round(m0 * s);
+    frame.style.width = (w + 2 * (p + t)) + 'px'; frame.style.height = (h + 2 * (p + t)) + 'px';
+    frame.style.setProperty('--u', t + 'px');
+    mat.style.left = mat.style.top = t + 'px'; mat.style.width = (w + 2 * p) + 'px'; mat.style.height = (h + 2 * p) + 'px';
+    art.style.left = art.style.top = p + 'px'; art.style.width = w + 'px'; art.style.height = h + 'px';
+    const br = parseFloat(cs.getPropertyValue('--bevel-ratio')), bv = Math.max(1, Math.round(t * (br >= 0 ? br : 0.11)));   // 紙卡切口的寬度
+    bevel.style.left = bevel.style.top = (p - bv) + 'px'; bevel.style.width = (w + 2 * bv) + 'px'; bevel.style.height = (h + 2 * bv) + 'px'; bevel.style.borderWidth = bv + 'px';
+    if (window.__viewLight) window.__viewLight.resize();
+  }
+  // 一打開就先掛一個正方形的畫框、紙卡和空白的紙；開始畫的時候再換成那一張的比例
+  size = { w: 900, h: 900 }; frame.classList.add('on'); layout();
+  addEventListener('resize', layout);
+  addEventListener('orientationchange', layout);
+
+  // 框裡的引擎只留畫布：其他提示、面板都收起來
+  function strip(doc) {
+    try {
+      const st = doc.createElement('style');
+      st.textContent = 'html,body{background:transparent!important;overflow:hidden!important}.toggle-hint,.toggle-hint-btn,.overlay,.control-panel,.flow-effect-panel,#brush-hint,#effect-hint,#flow-hint,#mask-hint{display:none!important}*{cursor:default!important}'
+        + '#defaultCanvas0{position:fixed!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;box-sizing:border-box!important;object-fit:fill!important;transform:none!important}';     // 畫布貼滿畫框（框的比例就是紙的比例）
+      doc.head.appendChild(st);
+    } catch (e) {}
+  }
+
+  // ── 準備中的動畫：墨圈（和 webgpu-inkfield 的 shared/ink-loading.js 同一筆）＋進度 ──────────
+  // 一筆墨圈慢慢畫出來，收筆變乾、留飛白，畫完淡掉，再從另一個角度畫一圈
+  function inkLoader(ctx, cx, cy, r, t, paper) {
+    const T = 2600, k = Math.floor(t / T), p = (t % T) / T, TURN = 5.55;
+    const d = 1 - Math.pow(1 - Math.min(1, p / 0.62), 2.2);          // 下筆快、收筆慢
+    const fade = p < 0.8 ? 1 : 1 - (p - 0.8) / 0.2;
+    const a0 = -1.9 + k * 2.4, n = Math.max(2, Math.ceil(64 * d));
+    const rad = s => r * (1 + 0.035 * Math.sin(s * 18.85 + k * 1.7));
+    const wid = s => r * 0.27 * Math.min(1, 0.3 + s * 10) * (1 - 0.66 * Math.pow(s, 1.25));   // 起筆按下去，越走越細
+    const at = (s, o) => { const a = a0 + TURN * s, R = rad(s) + o; return [cx + Math.cos(a) * R, cy + Math.sin(a) * R]; };
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.fillStyle = 'rgba(24,22,20,0.86)';
+    ctx.beginPath();
+    for (let i = 0; i <= n; i++) { const s = d * i / n; ctx.lineTo(...at(s, wid(s) / 2)); }
+    for (let i = n; i >= 0; i--) { const s = d * i / n; ctx.lineTo(...at(s, -wid(s) / 2)); }
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = paper; ctx.lineCap = 'round';                      // 飛白：收筆那一段，墨裡透出幾條紙
+    for (let j = 0; j < 3; j++) {
+      const s0 = 0.46 + 0.09 * j;
+      if (d <= s0 + 0.01) continue;
+      ctx.lineWidth = Math.max(0.6, r * (j === 1 ? 0.045 : 0.028));
+      ctx.beginPath();
+      for (let i = 0; i <= 28; i++) { const s = s0 + (d - s0) * i / 28; ctx.lineTo(...at(s, wid(s) * ((j - 1) * 0.3 + 0.07 * Math.sin(s * 47 + j * 2)))); }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  const LOAD = (function () {
+    const box = $('loading'), cv = box.querySelector('canvas'), pct = $('loading-pct'), SZ = 96, dpr = Math.min(2, devicePixelRatio || 1);
+    cv.width = cv.height = Math.round(SZ * dpr); const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    let on = false, t0 = 0, shown = 0, target = 0;
+    function frame(now) {
+      if (!on) return;
+      ctx.clearRect(0, 0, SZ, SZ); inkLoader(ctx, SZ / 2, SZ / 2, 30, now - t0, '#f6f5f1');
+      shown += (target - shown) * 0.2; pct.textContent = Math.round(shown) + '%';
+      requestAnimationFrame(frame);
+    }
+    return {
+      start() { on = true; t0 = performance.now(); shown = target = 0; pct.textContent = '0%'; box.classList.add('on'); requestAnimationFrame(frame); },
+      set(v) { target = Math.max(target, Math.min(100, v)); },                 // 進度只往前
+      done() { if (!on) return; target = shown = 100; pct.textContent = '100%'; box.classList.remove('on'); setTimeout(() => { on = false; }, 400); },
+      get value() { return Math.round(target); },
+    };
+  })();
+  // 進度怎麼算：模型檔 0–70%（第一次才要載）→ 學徒想好一整張 70–85% → 框裡的引擎起來 85–100%
+  addEventListener('inkfield:autoPaintProgress', e => LOAD.set(70 * e.detail.loaded / e.detail.total));
+
+  // 簽名：只有學徒畫的才有（?id= 播的是別人畫好的作品，不簽）。畫完才淡入，重畫時先拿掉。
+  const SIGN = (() => {
+    const im = document.getElementById('sign'), SRC = '../tech/assets/logo_1.gif';
+    const place = () => { const p = art.offsetLeft, hgt = Math.min(Math.min(art.offsetWidth, art.offsetHeight) / 20, p * 0.8); const d = (p - 0.831 * hgt) / 2; im.style.height = hgt + 'px'; im.style.right = (d - 0.109 * hgt) + 'px'; im.style.bottom = (d - 0.074 * hgt) + 'px'; };   // p = 紙卡留白的寬度；墨跡離紙卡右邊、下邊一樣遠（d），0.831／0.109／0.074 是 GIF 裡墨跡的高度和右、下白邊（以圖高為 1）
+    addEventListener('resize', () => { if (!im.hidden) place(); });
+    return {
+      hide: () => { im.classList.remove('on'); im.hidden = true; im.removeAttribute('src'); },
+      show: () => {
+        place(); im.hidden = false;
+        im.onload = () => requestAnimationFrame(() => im.classList.add('on'));
+        im.src = SRC;
+      }
+    };
+  })();
+  // 畫完後過 10 秒自動畫下一件（只有學徒畫的；?id= 不會）。網址帶 ?auto=0 可以關掉。
+  const NEXT_MS = 10000; let nextTimer = 0, AUTO_NEXT = true; try { AUTO_NEXT = new URLSearchParams(location.search).get('auto') !== '0'; } catch (e) {}
+  async function paint() {
+    if (busy) return;
+    clearTimeout(nextTimer);
+    busy = true; btn.disabled = true; btn.textContent = LOADING; LOAD.start();
+    try {
+      let rec, key = 'inkfield-view-' + Date.now(), src;
+      if (WORK_ID) {
+        rec = await loadWork(); LOAD.set(85);
+        // 觀賞用：不顯示引擎的文字記錄、格線、路徑預覽；其他照作品自己錄下的設定
+        const send = Object.assign({}, rec, { initialPanelToggles: Object.assign({}, rec.initialPanelToggles, { screenText: false, showGridOverlay: false, showFuturePathPreview: false }) });
+        try { localStorage.setItem(key, JSON.stringify(send)); src = 'local:' + key; }
+        catch (e) { src = workPath; }                          // 檔案太大放不進 localStorage：直接給引擎檔案路徑（設定就照作品原本的）
+      } else {
+        rec = await window.inkfieldAutoPaintGenerate(null, { wild: WILD.value() }); LOAD.set(85);
+        // 觀賞用：不顯示引擎的文字記錄、格線、路徑預覽，鏡頭不動
+        rec.initialPanelToggles = Object.assign({}, rec.initialPanelToggles, { screenText: false, showGridOverlay: false, showFuturePathPreview: false, doMoving: false });
+        localStorage.setItem(key, JSON.stringify(rec)); src = 'local:' + key;
+      }
+      const f = document.createElement('iframe');
+      f.title = 'inkField'; f.setAttribute('aria-label', WORK_ID ? '正在重播的作品 The work being replayed' : '學徒正在畫的作品 The work being painted');
+      await new Promise((res, rej) => {
+        const to = setTimeout(() => rej(new Error('engine timeout')), 45000);
+        // showStrokeDivider：引擎在畫面底部畫的筆畫分隔線，觀賞時不要（引擎開始播放時會把它設回 true，所以固定成 false）
+        f.addEventListener('load', () => { clearTimeout(to); try { Object.defineProperty(f.contentWindow, 'showStrokeDivider', { get: () => false, set: () => {}, configurable: true }); } catch (e) {} strip(f.contentDocument);
+          try { f.contentWindow.addEventListener('keydown', WILD.onKey, true); } catch (e) {}   // 焦點在畫作裡時也收得到 H
+          let blocked = false; try { blocked = /Please use a tablet or computer/.test(f.contentDocument.body.textContent || ''); } catch (e) {}
+          if (blocked) { const er = new Error('engine blocked this phone'); er.phone = true; rej(er); } else res(); }, { once: true });
+        f.src = ENGINE + '?recording=' + encodeURIComponent(src) + '&snapshot=1' + PIX;   // snapshot=1：畫完停住，不循環
+        art.appendChild(f); LOAD.set(92);
+      }).catch(e => { f.remove(); try { localStorage.removeItem(key); } catch (x) {} throw e; });
+      // 新的畫布準備好了：換紙（畫框照新的比例重算）、舊的那張拿掉
+      size = { w: rec.canvasSize.width, h: rec.canvasSize.height };
+      const bg = rec.canvasBackgroundColor; if (Array.isArray(bg)) art.style.background = 'rgb(' + bg.slice(0, 3).join(',') + ')'; else if (typeof bg === 'string') art.style.background = bg;
+      frame.classList.add('on'); layout();
+      const old = current; current = f;
+      SIGN.hide();
+      if (!WORK_ID) try { f.contentWindow.addEventListener('inkfield:playbackEnded', () => { if (current !== f) return; SIGN.show(); if (AUTO_NEXT) { clearTimeout(nextTimer); nextTimer = setTimeout(() => { if (current === f) paint(); }, NEXT_MS); } }, { once: true }); } catch (e) {}
+      if (IS_PHONE) watchPhone(f);
+      requestAnimationFrame(() => f.classList.add('show'));
+      if (old) setTimeout(() => old.remove(), 700);
+      try { window.__viewState = { id: WORK_ID, strokes: rec.events.filter(e => e.m === 'mp').length, size, durationMs: rec.events[rec.events.length - 1].t }; } catch (e) { window.__viewState = { id: WORK_ID, size }; }
+      if (WORK_ID) btn.hidden = true;          // 掛藝廊作品：開始播之後不留按鈕，觀眾用瀏覽器的返回
+      else btn.textContent = LABEL;
+    } catch (e) {
+      console.error('[view]', e); btn.textContent = e && e.phone ? PHONE_FAIL : FAILED; btn.hidden = false;
+    } finally { busy = false; btn.disabled = false; LOAD.done(); }
+  }
+  btn.addEventListener('click', paint);
+  // 手機：畫到一半 WebGL 被系統收走（記憶體不夠），就把那一張拿掉、回到空畫框，並說清楚
+  function watchPhone(f) {
+    const t0 = Date.now(), iv = setInterval(() => {
+      if (current !== f || Date.now() - t0 > 60000) { clearInterval(iv); return; }
+      let cv = null; try { cv = f.contentDocument.getElementById('defaultCanvas0'); } catch (e) {}
+      if (cv && !cv.__watched) { cv.__watched = true; cv.addEventListener('webglcontextlost', () => { clearInterval(iv); if (current !== f) return; f.remove(); current = null; btn.hidden = false; btn.textContent = PHONE_FAIL; }); }
+    }, 500);
+  }
+
+  // ── 掛藝廊的作品（?id=）：讀 gallery/recordings/index.json 找到那一件，再讀它的錄影 ──────
+  async function loadWork() {
+    if (workRec) return workRec;
+    const idx = await (await fetch('../gallery/recordings/index.json', { cache: 'no-store' })).json(); LOAD.set(15);
+    const meta = (idx.items || []).find(i => String(i.id) === WORK_ID);
+    if (!meta) throw new Error('work not found: ' + WORK_ID);
+    const jsonPath = meta.jsonPath || ('./recordings/' + WORK_ID + '.json');
+    workPath = jsonPath.replace(/^\.\//, 'gallery/');                 // 引擎在上一層，路徑要從根目錄算
+    const rec = await (await fetch('../' + workPath)).json(); LOAD.set(70);
+    if (!rec || !rec.canvasSize || !rec.canvasSize.width) { rec.canvasSize = meta.canvasSize || { width: 900, height: 900 }; }
+    document.title = (meta.title || 'Untitled') + ' — inkField';
+    workRec = rec; return rec;
+  }
+  if (WORK_ID) {
+    // 電腦和 iPad：直接開始。手機：按了才開始（引擎很吃記憶體）
+    btn.textContent = PLAY;
+    if (!IS_PHONE) { btn.hidden = true; paint(); }       // 準備中只顯示中間的墨圈，不顯示按鈕
+  }
+
+
+  // ── 光影：樹影搖晃（WebGL，半解析度，multiply 蓋住整個畫面）──────────────────
+  // SPEED 晃動速度、BLUR 模糊（0–1）、STR 影子濃淡（0–1）、ANG 光的角度（度）、FADE 畫作上的影子比牆上淡多少、
+  // LIFT 畫作上的影子往右下偏幾個像素（像畫紙微微浮在留白上；0＝不偏）
+  const VIEW_VER = '2026-12-17 r48';      // 這一頁的版本，?debug=1 會顯示；改頁面時跟 sw.js 的 CACHE_VERSION 一起改
+  const INFO = { webgl: '還沒開始 not started', shader: '', renderer: '', highp: '', reduce: false, forced: false };
+  const LIGHT = { SPEED: 0.12, BLUR: 0.55, STR: 0.30, ANG: -28, FADE: 0.15, LIFT: 2.5, SCALE: 0.5 };
+  (function light() {
+    const cv = $('light');
+    if (cv.style.display === 'none') { INFO.webgl = '關掉了 off (?light=0)'; return; }
+    const NOISE = `
+float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
+mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+float fbm(vec2 p){float v=0.,a=.5;mat2 r=rot(.6);for(int i=0;i<5;i++){v+=a*vn(p);p=r*p*2.03+11.7;a*=.5;}return v;}
+float fbm3(vec2 p){float v=0.,a=.5;mat2 r=rot(.6);for(int i=0;i<3;i++){v+=a*vn(p);p=r*p*2.03+11.7;a*=.5;}return v/.875;}
+`;
+    const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}';
+    const FS = `precision highp float;
+uniform vec2 R;uniform float BLUR,STR,ANG,FADE,OFF,GUST,G,DRIFT,SEED;uniform vec4 RECT,PH;${NOISE}
+// 時間都在外面（JS，雙精度）算好再傳進來：PH＝四個擺動的相位（已包回 0–2π）、GUST＝風的強弱、
+// G＝風的強弱對時間的累積（葉子的流動用它，不用 t*gust：那樣頁面開越久動得越快）、DRIFT＝遠處樹影的慢漂移
+float leaves(vec2 p,float bl,float detail){
+ float gust=GUST;
+ vec2 piv=vec2(-1.1,1.3);
+ float sw=(sin(PH.x)*.6+sin(PH.y+.7)*.4)*.045*gust;
+ vec2 q=rot(sw)*(p-piv)+piv;
+ q=rot(ANG)*q; q*=vec2(.52,1.35);
+ float dens=fbm3(q*.9+vec2(4.1,1.3));
+ vec2 w=vec2(fbm3(q*1.9+G*.03),fbm3(q*1.9+5.2-G*.025));
+ float sw2=(sin(PH.z+q.x*3.)+sin(PH.w+q.y*4.))*.012*gust;
+ vec2 r=q+w*.55+vec2(sw2,-sw2*.6);
+ float lf=fbm(r*3.6);
+ float fl=vn(r*14.+vec2(G*.9,-G*.7))*detail;
+ float th=.66-dens*.42;
+ float b=mix(.015,.16,bl);
+ float a=smoothstep(th-b,th+b,lf+fl*.06);
+ float far=smoothstep(.45-b*1.6,.62+b*1.6,fbm3(rot(.4)*q*.55+vec2(DRIFT,0.)+w*.3));
+ float br=1.-smoothstep(.0,.035+b*.5,abs(q.y-.32*fbm3(vec2(q.x*.8,.0))+.05+q.x*.12));
+ br*=smoothstep(-.9,.2,q.x);
+ return clamp(1.-(1.-a*.95)*(1.-far*.55)*(1.-br*.7),0.,1.);
+}
+void main(){
+ vec2 fc=gl_FragCoord.xy;
+ float inPaint=step(RECT.x,fc.x)*step(fc.x,RECT.z)*step(RECT.y,fc.y)*step(fc.y,RECT.w);
+ vec2 p=(fc+inPaint*vec2(-OFF,OFF)-R*.5)/R.y;
+ float sh=leaves(p,BLUR,1.);
+ float k=STR*sh*(1.-FADE*inPaint);
+ vec3 col=vec3(1.)-k*vec3(1.,.975,.93);
+ col+= (h21(fc+SEED)-.5)/255.;
+ gl_FragColor=vec4(col,1.);
+}`;
+    let gl, U = {}, pr;
+    try {
+      gl = cv.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'low-power' });
+      if (!gl) throw new Error('getContext("webgl") 回傳 null');
+      INFO.webgl = '有 ok';
+      try { const hp = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT); INFO.highp = hp ? String(hp.precision) : '?'; const ext = gl.getExtension('WEBGL_debug_renderer_info'); INFO.renderer = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); } catch (e) {}
+      const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
+      pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr);
+      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+      gl.useProgram(pr);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      const loc = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    } catch (e) { console.warn('[view] 樹影沒有啟動 tree shadow not started:', e && e.message); if (!gl) INFO.webgl = '沒有 none'; INFO.shader = '失敗 failed: ' + (e && e.message); cv.style.display = 'none'; return; }
+    INFO.shader = '編譯成功 compiled';
+    cv.addEventListener('webglcontextlost', () => { INFO.webgl = 'context lost（畫面會停住）'; });
+    const u = n => U[n] || (U[n] = gl.getUniformLocation(pr, n));
+    const mq = matchMedia('(prefers-reduced-motion: reduce)');
+    let force = false; try { force = new URLSearchParams(location.search).get('motion') === '1'; } catch (e) {}
+    const still = { get matches() { return mq.matches && !force; } };       // ?motion=1：系統開了「減少動態」也照樣動
+    INFO.forced = force; Object.defineProperty(INFO, 'reduce', { get: () => mq.matches });
+    // t：樹影自己的時間（秒 × SPEED），只照真實經過的時間走，和螢幕刷新率無關。g：風的強弱對 t 的累積
+    const T0 = 20, gustAt = x => 0.55 + 0.45 * Math.sin(x * 0.21) * Math.sin(x * 0.34 + 1.3), TAU = Math.PI * 2;
+    let t = T0, g = T0 * gustAt(T0), last = 0, rect = [0, 0, 0, 0], frames = 0;
+    function resize() {
+      const k = LIGHT.SCALE, W = Math.max(2, Math.round(innerWidth * k)), H = Math.max(2, Math.round(innerHeight * k));
+      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+      // 畫心在光影畫布上的範圍（y 由下往上）；還沒有作品時是空的
+      if (size && frame.classList.contains('on')) { const b = art.getBoundingClientRect(); rect = [b.left * k, (innerHeight - b.bottom) * k, b.right * k, (innerHeight - b.top) * k]; }
+      if (still.matches) draw();
+    }
+    function draw() {
+      gl.viewport(0, 0, cv.width, cv.height);
+      gl.uniform2f(u('R'), cv.width, cv.height); gl.uniform1f(u('BLUR'), LIGHT.BLUR);
+      gl.uniform4f(u('PH'), (t * 0.55) % TAU, (t * 1.07) % TAU, (t * 1.3) % TAU, (t * 1.9) % TAU); gl.uniform1f(u('GUST'), gustAt(t)); gl.uniform1f(u('G'), g); gl.uniform1f(u('DRIFT'), t * 0.01); gl.uniform1f(u('SEED'), (t * 7.13) % 1); gl.uniform1f(u('STR'), LIGHT.STR);
+      gl.uniform1f(u('ANG'), LIGHT.ANG * Math.PI / 180); gl.uniform1f(u('FADE'), LIGHT.FADE); gl.uniform1f(u('OFF'), LIGHT.LIFT * LIGHT.SCALE); gl.uniform4f(u('RECT'), rect[0], rect[1], rect[2], rect[3]);
+      gl.drawArrays(gl.TRIANGLES, 0, 3); frames++;
+    }
+    function tick(now) {
+      if (!still.matches) {
+        let dt = last ? (now - last) / 1000 : 0; last = now;
+        if (dt > 1) dt = 0;                                   // 分頁被蓋住、回來時的一大段空檔不算
+        const step = dt * LIGHT.SPEED; g += gustAt(t + step / 2) * step; t += step; draw();
+      } else last = 0;                                        // 系統設了「減少動態」：停住不動
+      requestAnimationFrame(tick);
+    }
+    window.__viewLight = { resize, get frames() { return frames; }, get state() { return { t: +t.toFixed(3), g: +g.toFixed(3) }; }, get rect() { return rect; } };
+    addEventListener('resize', resize); resize(); draw(); requestAnimationFrame(tick);
+  })();
+  // auto-paint.js 載入模型時會找 #auto-paint-btn 改字；這一頁沒有那顆按鈕，所以不受影響
+
+  // ── 診斷：網址加 ?debug=1，左上角顯示樹影的狀態（哪一台機器不動，打開就知道是哪個原因）──
+  (function debug() {
+    let on = false; try { on = new URLSearchParams(location.search).get('debug') === '1'; } catch (e) {}
+    if (!on) return;
+    const el = document.createElement('div'); el.id = 'debug'; document.body.appendChild(el);
+    let sw = '查詢中…', keys = '查詢中…', lastT = null, lastF = 0, lastAt = performance.now(), moving = '—', fps = '—';
+    try {
+      sw = !('serviceWorker' in navigator) ? '瀏覽器不支援' : navigator.serviceWorker.controller ? '有在管這一頁 controlling' : '沒有在管這一頁 none';
+      if (window.caches) caches.keys().then(k => { keys = k.length ? k.join(', ') : '（沒有）'; }).catch(e => { keys = '讀不到 ' + e.message; }); else keys = '瀏覽器不支援';
+    } catch (e) { sw = keys = '讀不到'; }
+    function show() {
+      const L = window.__viewLight, now = performance.now();
+      if (L) { const s = L.state; if (lastT !== null) { moving = s.t > lastT ? '有在增加 yes' : '沒有增加 NO'; fps = ((L.frames - lastF) * 1000 / (now - lastAt)).toFixed(0); } lastT = s.t; lastF = L.frames; lastAt = now; }
+      const cv = $('light');
+      el.textContent = [
+        '頁面版本 page      ' + VIEW_VER,
+        'WebGL              ' + INFO.webgl,
+        'shader             ' + (INFO.shader || '—'),
+        '顯示卡 renderer    ' + (INFO.renderer || '—'),
+        'highp 精度         ' + (INFO.highp || '—'),
+        '減少動態 reduce    ' + (INFO.reduce ? '開著 ON' + (INFO.forced ? '（?motion=1：照樣動）' : ' → 樹影停住不動') : '沒開 off'),
+        '樹影時間 t         ' + (L ? L.state.t + '   ' + moving : '（樹影沒有啟動）'),
+        '樹影每秒畫幾次     ' + fps,
+        '速度 SPEED         ' + LIGHT.SPEED,
+        '光影畫布           ' + cv.width + '×' + cv.height + (cv.style.display === 'none' ? '（隱藏）' : '') + '   dpr ' + (window.devicePixelRatio || 1),
+        'service worker     ' + sw,
+        '快取 caches        ' + keys,
+        navigator.userAgent,
+      ].join('\n');
+    }
+    show(); setInterval(show, 1000);
+  })();
+})();
+</script>
+<script>
+// view-gpu：推論的切換和每筆毫秒數。網址加 ?infer=cpu 從 CPU 開始。The CPU / WebGPU switch and the time per stroke; ?infer=cpu starts on CPU.
+(function () {
+  'use strict';
+  const out = document.getElementById('infer-out'), bs = Array.from(document.querySelectorAll('#infer button')), last = { cpu: null, gpu: null };
+  let mode = 'gpu'; try { const q = new URLSearchParams(location.search).get('infer'); if (q === 'cpu' || q === 'gpu') mode = q; } catch (e) {}
+  const set = m => { mode = m; window.INK_INFER = m; bs.forEach(b => b.setAttribute('aria-pressed', b.dataset.infer === m ? 'true' : 'false')); };
+  const noGPU = () => { bs[1].disabled = true; set('cpu'); };
+  const show = note => { const f = k => (k === 'gpu' ? 'WebGPU' : 'CPU') + ' ' + (last[k] ? last[k].ms.toFixed(1) + ' ms／筆 per stroke（' + last[k].strokes + ' 筆 strokes）' : '—'); out.textContent = f('cpu') + ' ｜ ' + f('gpu') + (note ? ' ｜ ' + note : ''); };
+  if (!navigator.gpu) { noGPU(); show('這個瀏覽器沒有 WebGPU，用 CPU 推論 No WebGPU in this browser: using CPU'); }
+  else { set(mode); show('下一件 Next: ' + (mode === 'gpu' ? 'WebGPU' : 'CPU')); }
+  bs.forEach(b => b.addEventListener('click', () => { if (b.disabled) return; set(b.dataset.infer); show('下一件 Next: ' + (mode === 'gpu' ? 'WebGPU' : 'CPU')); }));
+  addEventListener('inkfield:inferTime', e => { const d = e.detail; last[d.mode] = d; if (d.fallback) { noGPU(); show('WebGPU 不能用，改用 CPU WebGPU unavailable: used CPU'); } else show('這一件 This work: ' + (d.mode === 'gpu' ? 'WebGPU' : 'CPU')); });
+})();
+</script>
+</body>
+</html>
