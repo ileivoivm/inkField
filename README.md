@@ -143,6 +143,50 @@ Each step is a page you can open and play with, and the README says plainly what
 
 **Viewing mode.** [`/view/`](https://ileivoivm.github.io/inkField/view/) shows nothing but a framed work with a white mat on a concrete wall, soft daylight shadows across it, and one button, **畫一件作品 Paint a Work**. Press it and the apprentice paints a whole work from the first stroke; press again for a new one. The frame and the work scale together to fit the window, wide or tall. The wall, the light and the mat are CSS variables at the top of `view/index.html` (`--view-bg-image`, `--view-light-image`, `--mat-ratio`); `?bg=your-image.jpg` swaps the wall and `?light=0` turns the shadows off.
 
+### Using the viewing mode
+
+Open [`/view/`](https://ileivoivm.github.io/inkField/view/) and press **畫一件作品 Paint a Work**. When the work is finished, the inkField mark writes itself in the lower right corner of the mat, and ten seconds later the apprentice starts the next work by itself.
+
+| In the address | What it does |
+|---|---|
+| `?wild=0.5` | How wild the apprentice paints, from `0` (as trained, the default) to `1`. Higher values vary the paper colour, the brush choices and the stroke sizes more, and about one choice in ten can be something off-style. Above `0.5`, at least one stroke in every ten is gold or silver ink. |
+| `?seed=12345` | Paints the work that belongs to this seed (see below). |
+| `?auto=0` | Stay on the finished work instead of starting the next one after ten seconds. |
+| `?id=3` | Replay work 3 from the gallery in the frame instead of painting a new one (no signature, no next work). |
+| `?bg=your-image.jpg`, `?light=0` | Swap the wall image; turn the shadows off. |
+| `?motion=1` | Keep the shadows moving even if the system asks for reduced motion. |
+| `?debug=1` | Show the page version. |
+
+| Key | What it does |
+|---|---|
+| **H** | Show or hide the *Me ↔ Wild* slider (the same value as `?wild=`). |
+| **D** | Hide or show the button, leaving only the wall and the work — with the automatic next work, the page keeps painting by itself. |
+
+On a computer the work is painted at 2.5× pixel density; phones use 1× and iPads 2×. Several parameters are joined with `&`, e.g. `?seed=12345&wild=1&auto=0`.
+
+### Seeds
+
+Every work the apprentice paints has a seed, a number from 0 to 4294967295. The same seed gives the same strokes: the same composition, stroke positions and shapes, brushes, colours and paper colour.
+
+- **In the address.** `?seed=` sets the *first* work painted after the page loads; every work after that gets a new seed. Each time a work is painted (including the automatic next one), the page writes the seed it used back into the address, so copying the address at that moment is enough to get that work back.
+- **`wild` is part of it.** The same seed with a different `?wild=` value is a different work. The address keeps both.
+- **To compare.** Add `&auto=0` so the page stays on that work, e.g. [`/view/?seed=12345&auto=0`](https://ileivoivm.github.io/inkField/view/?seed=12345&auto=0); reload and press the button again.
+- **In the recording.** The recording carries an `autoPaint` field with the seed, the `wild` value, the paper size, the model name and its settings. When the model or its settings change, an old seed gives a different work; the old models are not kept.
+- **On the main page.** *Auto Paint* prints the seed it used in the browser console; `inkfieldAutoPaint({ seed: 12345 })` paints a given one. The paper size is part of the input there, too.
+- **What is guaranteed.** Only the strokes. The engine simulates the ink each time it replays, so the grain and fine detail of the ink differ slightly from one replay to the next, and gold and silver ink keep shimmering.
+- **Not verified.** Tested in Chrome on a desktop computer only. Safari and phones are not verified: browsers may differ in the last digit of some math functions, which could make a work branch off at some stroke.
+
+### CPU and GPU
+
+The apprentice decides each stroke with a small neural network; the ink is then painted by the inkField engine, which is the same in both pages below.
+
+| Page | The apprentice's network runs on | Per stroke (measured on an RTX 4090 PC) |
+|---|---|---|
+| [`/view/`](https://ileivoivm.github.io/inkField/view/) | the CPU, in plain JavaScript | about 58 ms |
+| [`/view-gpu/`](https://ileivoivm.github.io/inkField/view-gpu/) | the graphics card, with WebGPU | about 19 ms |
+
+`/view-gpu/` is the same page with the network ported to WebGPU (`view-gpu/hand-gpu.js`); the files in `view/` and `apprentice/` are untouched. The WebGPU port computes the same network and was checked against the CPU version. In everyday use it draws its random numbers in a different order, so it paints the same kind of pictures but not the same picture stroke for stroke, and `?seed=` belongs to `/view/` only. In a browser without WebGPU, `/view-gpu/` falls back to the CPU version by itself; `?infer=cpu` or `?infer=gpu` picks one by hand. Other machines will give other timings.
+
 ---
 
 ## Source Code
