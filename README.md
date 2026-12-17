@@ -154,6 +154,7 @@ Open [`/view/`](https://ileivoivm.github.io/inkField/view/) and press **畫一�
 | `?auto=0` | Stay on the finished work instead of starting the next one after ten seconds. |
 | `?grid=0`, `?path=0` | Hide the grid box / the path preview that are drawn with every stroke while the apprentice paints (both are on by default; `=1` turns them on for a gallery work replayed with `?id=`, where they are off). |
 | `?id=3` | Replay work 3 from the gallery in the frame instead of painting a new one (no signature, no next work). |
+| `?pix=2` | Set the pixel density yourself (0.5–5), e.g. to compare speed. If it does not fit the paper, the nearest lower value that gives a whole, even canvas size is used. |
 | `?bg=your-image.jpg`, `?light=0` | Swap the wall image; turn the shadows off. |
 | `?motion=1` | Keep the shadows moving even if the system asks for reduced motion. |
 | `?debug=1` | Show the page version. |
