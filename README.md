@@ -152,6 +152,7 @@ Open [`/view/`](https://ileivoivm.github.io/inkField/view/) and press **畫一�
 | `?wild=0.5` | How wild the apprentice paints, from `0` (as trained, the default) to `1`. Higher values vary the paper colour, the brush choices and the stroke sizes more, and about one choice in ten can be something off-style. Above `0.5`, at least one stroke in every ten is gold or silver ink. |
 | `?seed=12345` | Paints the work that belongs to this seed (see below). |
 | `?auto=0` | Stay on the finished work instead of starting the next one after ten seconds. |
+| `?grid=0`, `?path=0` | Hide the grid box / the path preview that are drawn with every stroke while the apprentice paints (both are on by default; `=1` turns them on for a gallery work replayed with `?id=`, where they are off). |
 | `?id=3` | Replay work 3 from the gallery in the frame instead of painting a new one (no signature, no next work). |
 | `?bg=your-image.jpg`, `?light=0` | Swap the wall image; turn the shadows off. |
 | `?motion=1` | Keep the shadows moving even if the system asks for reduced motion. |
