@@ -184,10 +184,10 @@ The apprentice decides each stroke with a small neural network; the ink is then 
 
 | Page | The apprentice's network runs on | Per stroke (measured on an RTX 4090 PC) |
 |---|---|---|
-| [`/view/`](https://ileivoivm.github.io/inkField/view/) | the CPU, in plain JavaScript | about 58 ms |
+| [`/view/`](https://ileivoivm.github.io/inkField/view/) | the CPU, in plain JavaScript | about 26 ms |
 | [`/view-gpu/`](https://ileivoivm.github.io/inkField/view-gpu/) | the graphics card, with WebGPU | about 19 ms |
 
-`/view-gpu/` is the same page with the network ported to WebGPU (`view-gpu/hand-gpu.js`); the files in `view/` and `apprentice/` are untouched. The WebGPU port computes the same network and was checked against the CPU version. In everyday use it draws its random numbers in a different order, so it paints the same kind of pictures but not the same picture stroke for stroke, and `?seed=` belongs to `/view/` only. In a browser without WebGPU, `/view-gpu/` falls back to the CPU version by itself; `?infer=cpu` or `?infer=gpu` picks one by hand. Other machines will give other timings.
+`/view-gpu/` is the same page with the network ported to WebGPU (`view-gpu/hand-gpu.js`); the files in `view/` and `apprentice/` are untouched. The same seed gives the same strokes on both pages: the WebGPU version uses its random numbers in the same order as the CPU version and adds up its convolutions in the same order, and `?seed=` works on `/view-gpu/` exactly as on `/view/`. When the page opens it checks that this graphics card computes the convolutions bit for bit like the CPU, and says so on the page if it does not. In a browser without WebGPU, `/view-gpu/` falls back to the CPU version by itself; `?infer=cpu` or `?infer=gpu` picks one by hand. The timings are from the live page in Chrome on one PC; other machines will give other numbers, and Safari and phones are not verified.
 
 ---
 

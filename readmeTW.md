@@ -172,10 +172,10 @@ inkField 的錄製檔不只是一張圖——它是一條完整的創作路徑�
 
 | 頁面 | 學徒的網路在哪裡算 | 每一筆（在 RTX 4090 的 PC 上量的） |
 |---|---|---|
-| [`/view/`](https://ileivoivm.github.io/inkField/view/) | CPU，一般的 JavaScript | 約 58 毫秒 |
+| [`/view/`](https://ileivoivm.github.io/inkField/view/) | CPU，一般的 JavaScript | 約 26 毫秒 |
 | [`/view-gpu/`](https://ileivoivm.github.io/inkField/view-gpu/) | 顯示卡，用 WebGPU | 約 19 毫秒 |
 
-`/view-gpu/` 是同一個頁面，把網路改寫成 WebGPU 版（`view-gpu/hand-gpu.js`）；`view/` 和 `apprentice/` 的檔案都沒有改。WebGPU 版算的是同一個網路，並和 CPU 版對過。平常使用時它抽亂數的順序不同，所以畫出來是同一類的畫，但不是每一筆都相同的同一件；`?seed=` 只屬於 `/view/`。沒有 WebGPU 的瀏覽器，`/view-gpu/` 會自己退回 CPU 版；`?infer=cpu` 或 `?infer=gpu` 可以手動指定。換一台電腦，時間會不一樣。
+`/view-gpu/` 是同一個頁面，把網路改寫成 WebGPU 版（`view-gpu/hand-gpu.js`）；`view/` 和 `apprentice/` 的檔案都沒有改。同一個 seed 在兩個頁面會得到同一組筆畫：WebGPU 版用亂數的順序和 CPU 版相同，卷積也照同樣的順序相加，`?seed=` 在 `/view-gpu/` 的用法和 `/view/` 完全一樣。開頁時它會檢查這張顯示卡算出的卷積是不是和 CPU 逐位元相同，不同就在頁面上說明。沒有 WebGPU 的瀏覽器，`/view-gpu/` 會自己退回 CPU 版；`?infer=cpu` 或 `?infer=gpu` 可以手動指定。時間是在一台 PC 的 Chrome 上用線上頁面量的，換一台電腦數字會不一樣；Safari 和手機沒有驗證。
 
 ---
 
