@@ -356,6 +356,14 @@
   <link rel="apple-touch-icon" sizes="192x192" href="./assets/icon-192.png">
   <link rel="apple-touch-icon" sizes="512x512" href="./assets/icon-512.png">
   <!-- ▲ PWA -->
+  <!-- Public (built) site: hide the Agent button and the Agent JSON Input box. They belong to the older way of co-painting
+       with an outside AI; Draw Along does not use them. The dev source still shows them, and both still work from script.
+       公開網站（建置版）藏起 Agent 按鈕和 Agent JSON Input：外部 AI 共繪的舊流程，陪畫用不到。開發原始碼照樣顯示，藏起來後仍可用程式操作。 -->
+  <style>
+    .inkfield-build #agent-toggle-btn, .inkfield-build #agent-json-panel,
+    .inkfield-build .load-section:has(> #agent-toggle-btn) { display: none !important; }
+  </style>
+  <script>if (window.__INKFIELD_BUILD__ === true) document.documentElement.classList.add('inkfield-build');</script>
 </head>
 
 <body data-mode="collector">
@@ -584,7 +592,8 @@
           "when": "JSON < 30KB and agent prefers UI interaction",
           "step1": "Find textarea #agent-json-textarea and set its value to the JSON string",
           "step2": "Click button #agent-json-submit",
-          "step3": "Read #agent-json-status for result feedback (green=ok, red=error)"
+          "step3": "Read #agent-json-status for result feedback (green=ok, red=error)",
+          "note": "On the public site this panel is hidden; setting the value and clicking from script still works."
         },
         "methodC_fileUpload": {
           "when": "Agent has filesystem access",
@@ -750,13 +759,14 @@
     "coworkMode": {
       "purpose": "Co-painting with a human in real-time. Human draws → says '換你' / 'your turn' → you analyze + respond → say '換你' back.",
       "criticalRule": "ALWAYS use { append: true } in cowork mode. Without it, loadRecordingFromText() will WIPE the human's strokes.",
-      "step1_readHumanPath": "JSON.stringify(window.getAgentPathData()) → returns { active, paths: [{x,y,t,pressure} or {stroke:true,t}], pointCount, strokeCount, canvasSize }",
+      "step1_readHumanPath": "Read the human's strokes from the recording: recordingData.events — each stroke is mp (x, y, t, strokeData) → md events (x, y, t) → mr. The recording must be on: if #record-btn is enabled, nothing is recording; ask the human to press REC before drawing (or click #record-btn from script). The older path buffer (window.getAgentPathData() after clicking #agent-toggle-btn, which is hidden on the public site) still works.",
       "step2_analyze": "Use Ch4 of tech/emotion-intention.html — compute speed, acceleration, curvature, reversals, speed profile, slow zones from the timed path data.",
-      "step3_generateJSON": "Build painting JSON. canvasSize MUST match current canvas (read from getAgentPathData().canvasSize). Each stroke 50-80 md events. randomSeed should be NEW (not reused).",
+      "step3_generateJSON": "Build painting JSON. canvasSize MUST match current canvas (recordingData.canvasSize, or the globals width and height). Each stroke 50-80 md events. randomSeed should be NEW (not reused).",
       "step4_playAppend": "window.loadRecordingFromText(JSON.stringify(painting), { append: true }) — the { append: true } is MANDATORY for cowork.",
       "step5_verify": "Screenshot to confirm both human's strokes AND your strokes are visible on canvas.",
       "selfRestraint": "Each turn: 1-3 strokes only. Respect the human's open space. Respond/echo, don't compete or duplicate.",
-      "ifAgentBufferEmpty": "If pointCount is 0, the human did NOT press the Agent toggle button before drawing. Tell them: '請先按 Agent 按鈕開啟記錄，再開始畫畫'."
+      "ifNoHumanStrokes": "If recordingData has no mp events, the human drew while nothing was recording. Tell them: '請先按 REC 開始錄影，再開始畫畫'.",
+      "builtIn": "The page also has Draw Along (button #draw-along-btn, API window.inkfieldDrawAlong): the built-in apprentice model answers each human stroke by itself. Turn it off (window.inkfieldDrawAlong.off()) while you co-paint, so you and the apprentice do not both answer."
     }
   }
   </script>
