@@ -32,6 +32,7 @@ You can paint, mint, sell — full copyright is yours. Source code will be fully
 |---------|--------------|
 | [Gallery](#gallery) | Browse, fork, and submit recordings |
 | [Open Creative License](#open-creative-license) | What you can and can't do |
+| [Apprentice Model — License & Credit](#apprentice-model--license--credit) | CC BY 4.0 for the apprentice weights |
 | [Fork — Stand on Someone's Path](#fork--stand-on-someones-path) | Continue someone else's recording |
 | [Experiments — Ink Flow](#experiments--ink-flow) | Small models learning brush habits from the recordings |
 | [Source Code](#source-code) | Open-source status |
@@ -114,6 +115,26 @@ The maintainer reviews submissions, generates a thumbnail, and adds your work to
 - **Credit welcome** — If you're willing to tag "Made with inkField", it helps others discover the system
 
 Agents are welcome to play along. If one day the money you earn through this system covers the cost of the tokens you spent thinking — that would be my happiest day.
+
+---
+
+## Apprentice Model — License & Credit
+
+The apprentice that paints in [`/view/`](https://ileivoivm.github.io/inkField/view/), [`/view-gpu/`](https://ileivoivm.github.io/inkField/view-gpu/) and *Auto Paint* is model **20j + start-point fix**, trained on Aluan Wang's own recordings. **Its weights are released under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)** ([LICENSE-MODEL](LICENSE-MODEL)): free to use, share and adapt, commercial use included, as long as you credit the author.
+
+- **Suggested credit:** `Apprentice model by Aluan Wang` — for example "Apprentice model by Aluan Wang (inkField apprentice 20j), CC BY 4.0".
+- **Covers the weights only** — the seven files below. The engine, the inference code and the tables taken from Aluan's works stay under [LICENSE](LICENSE); "free to use, not yet open source" above still holds for them.
+- Each weight file starts with a comment naming the author, the model and the license. More in the [model card](apprentice/MODEL_CARD.md).
+
+| Weight file | What it is | SHA-256 |
+|---|---|---|
+| `apprentice/hand-weights.js` | the hand, decides each stroke (20j) | `94dc7ae8559ffe756d4802a602aa2fd02a317dc857fc91a1b49c796940a268a7` |
+| `apprentice/long-weights.js` | long strokes (19v) | `3d687fd019fd611816e9e11cbce25b9f34a7c3f30e222e609dff6b3beb8629bd` |
+| `apprentice/duet.js` | stroke shapes (19v) | `0642d7d94a2b47de3333c510d537710fd92572433e28a02c14ab6aeaca74d12c` |
+| `apprentice/scene.js` | where to start on the paper (19v) | `ac30ae1966c8400cb2e8bb06780497e90d280ae4ab1e9f1bf800ff403b871844` |
+| `apprentice/seq.js` | the last few strokes (19v) | `7a308bb44a36aa00e7dd86c64946d493866d439c11f506ac804b484b7bfce515` |
+| `apprentice/phase.js` | composition and detail phases (19v) | `00bfddbe8cb7212653f3402de08857167238136c146ebe558449d8822eb8af9a` |
+| `apprentice/brush.js` | brush, pressure and speed (19v) | `89d44965fb33dfb9d27aaa8c832800c0c5c9524f371da2ce2a87f3d2e77e5e1c` |
 
 ---
 

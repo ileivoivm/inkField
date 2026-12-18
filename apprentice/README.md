@@ -29,6 +29,8 @@ The tables hold numbers taken from Aluan's training works: paper sizes, the firs
 
 Two differences from the research pages. The paper size can be given from outside (to keep the current canvas). And when a picture is drawn with pen pressure, the opening stroke is only borrowed from works whose first stroke had real pressure. Otherwise the opening stroke would be drawn at one fixed pressure.
 
+The model weights (the seven files listed in [MODEL_CARD.md](MODEL_CARD.md)) are released under CC BY 4.0, credit: "Apprentice model by Aluan Wang"; see [LICENSE-MODEL](../LICENSE-MODEL).
+
 How the model was built is told step by step in [Ink Flow (webgpu-inkfield)](https://github.com/ileivoivm/webgpu-inkfield).
 
 ---
@@ -61,5 +63,7 @@ inkField 的 **Auto Paint 自動繪畫** 按鈕（在 *Art System Log* 面板）
 這些表裡有取自阿亂訓練作品的數字：紙的大小、每件作品的第一筆、筆刷參數、壓力細節、調色盤統計。不是錄影本身。
 
 和研究頁面不同的兩點：紙的大小可以由外面指定（用來沿用目前的畫布）；這一張有筆壓時，第一筆只從「第一筆本來就有筆壓」的作品借。不然第一筆會用同一個固定壓力畫完。
+
+模型權重（[MODEL_CARD.md](MODEL_CARD.md) 列出的七個檔）以 CC BY 4.0 授權，署名「Apprentice model by Aluan Wang」；見 [LICENSE-MODEL](../LICENSE-MODEL)。
 
 模型怎麼一步一步做出來的，寫在 [墨流（webgpu-inkfield）](https://github.com/ileivoivm/webgpu-inkfield)。

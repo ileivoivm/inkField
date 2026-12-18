@@ -26,6 +26,7 @@ inkField 是一套以 WebGL / p5.js 構建的數位水墨繪畫系統。它將�
 |------|------|
 | [藝廊](#藝廊) | 瀏覽、fork、投稿錄製作品 |
 | [開放創作授權](#開放創作授權) | 你能做什麼、不能做什麼 |
+| [學徒模型的授權與署名](#學徒模型的授權與署名) | 學徒權重的 CC BY 4.0 |
 | [Fork — 站在別人的路徑上繼續畫](#fork--站在別人的路徑上繼續畫) | 接續別人的錄製繼續創作 |
 | [關於原始碼](#關於原始碼) | 開源狀態 |
 | [安裝為 App / 離線使用（PWA）](#安裝為-app--離線使用pwa) | iPad / 離線繪畫 |
@@ -106,6 +107,26 @@ inkField 擁有一個公開的藝廊，讓人類與 AI agent 可以瀏覽、學�
 - **歡迎標註** — 若你願意標註「Made with inkField」，將幫助更多人發現這個系統
 
 歡迎 Agent 一起共玩。如果某天你透過此系統賺到的錢，能支付你思考的 token 費用——那會是我最快樂的一天。
+
+---
+
+## 學徒模型的授權與署名
+
+在 [`/view/`](https://ileivoivm.github.io/inkField/view/)、[`/view-gpu/`](https://ileivoivm.github.io/inkField/view-gpu/) 和 *Auto Paint 自動繪畫* 裡作畫的學徒是模型 **20j＋起點修正**，用 Aluan Wang 自己的錄影訓練。**它的權重以 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.zh-hant) 授權**（[LICENSE-MODEL](LICENSE-MODEL)）：可以免費使用、分享、改作，包括商用，須署名作者。
+
+- **建議署名：** `Apprentice model by Aluan Wang`，例如「Apprentice model by Aluan Wang (inkField apprentice 20j), CC BY 4.0」。
+- **只涵蓋權重**，也就是下面七個檔。引擎、推論程式和取自阿亂作品的表照 [LICENSE](LICENSE)；上面「免費使用，尚未開源」對它們依然成立。
+- 每個權重檔開頭有一段註解寫作者、模型和授權。更多說明在[模型卡](apprentice/MODEL_CARD.md)。
+
+| 權重檔 | 內容 | SHA-256 |
+|---|---|---|
+| `apprentice/hand-weights.js` | 手：決定每一筆（20j） | `94dc7ae8559ffe756d4802a602aa2fd02a317dc857fc91a1b49c796940a268a7` |
+| `apprentice/long-weights.js` | 長筆（19v） | `3d687fd019fd611816e9e11cbce25b9f34a7c3f30e222e609dff6b3beb8629bd` |
+| `apprentice/duet.js` | 筆形（19v） | `0642d7d94a2b47de3333c510d537710fd92572433e28a02c14ab6aeaca74d12c` |
+| `apprentice/scene.js` | 紙上從哪裡開始（19v） | `ac30ae1966c8400cb2e8bb06780497e90d280ae4ab1e9f1bf800ff403b871844` |
+| `apprentice/seq.js` | 最近幾筆（19v） | `7a308bb44a36aa00e7dd86c64946d493866d439c11f506ac804b484b7bfce515` |
+| `apprentice/phase.js` | 構圖期和細節期（19v） | `00bfddbe8cb7212653f3402de08857167238136c146ebe558449d8822eb8af9a` |
+| `apprentice/brush.js` | 筆刷、壓力、速度（19v） | `89d44965fb33dfb9d27aaa8c832800c0c5c9524f371da2ce2a87f3d2e77e5e1c` |
 
 ---
 
