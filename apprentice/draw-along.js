@@ -14,6 +14,8 @@
 // Buttons (Art System Log panel): #draw-along-btn turns Draw Along on and off (on: every stroke you draw gets an answer);
 // #draw-along-turn-btn lets the apprentice draw one stroke now, also on empty paper. Both start recording if it is off;
 // a picture that was just played (Auto Paint, Play, Load Json) is picked up as the start of the recording.
+// After the apprentice draws (here, or a whole Auto Paint picture), the Brush Control panel shows the brush of its last stroke.
+// 學徒畫完（陪畫、或 Auto Paint 一整張）之後，Brush Control 面板會顯示它最後一筆用的筆刷、大小、墨效、混色、顏色。
 // API: window.inkfieldDrawAlong.on() / .off() / .turn(n = 1) / .state()
 (function () {
   'use strict';
@@ -138,7 +140,11 @@
   // The paper was cleared (the Clear button's second press, or the Space key): only strokes drawn after this count.
   function cleared() { const R = live(); st.R = R; st.from = R ? R.events.length : 0; st.extra = false; st.sheet = null; }
   // A playback that is not ours (Play, Load Json, Auto Paint) cleared the paper and painted that recording on it.
-  window.addEventListener('inkfield:playbackEnded', () => { if (st.busy) return; st.R = live(); st.from = 0; st.extra = false; st.sheet = null; });
+  window.addEventListener('inkfield:playbackEnded', () => {
+    if (st.busy) return;
+    const R = live(); st.R = R; st.from = 0; st.extra = false; st.sheet = null;
+    if (R && R.autoPaint) setTimeout(() => showBrush(lastStroke(R.events)), 0);      // an Auto Paint picture: show the brush it ended with
+  });
   document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('#clear-canvas'); if (b && b.classList.contains('armed')) setTimeout(cleared, 0); }, true);
   document.addEventListener('touchstart', e => { const b = e.target && e.target.closest && e.target.closest('#clear-canvas'); if (b && b.classList.contains('armed')) setTimeout(cleared, 0); }, true);
   window.addEventListener('keydown', e => { if (e.key === ' ' && !st.busy) setTimeout(() => { if (paperCount() === 0) cleared(); }, 100); }, true);
@@ -297,12 +303,57 @@
     }
   }
 
+  // ── show the apprentice's brush on the Brush Control panel ──
+  // After the apprentice draws (a Draw Along turn, or an Auto Paint picture), press the panel buttons that match its last
+  // stroke: brush mode, size, ink effect, blend mode, colour. The panel then shows what it painted with, and your next
+  // stroke goes on with that brush until you pick another. The engine's own button handlers do the work, so the panel
+  // and the brush always agree. A size that is not on the panel lights the nearest size button.
+  // 學徒畫完（陪畫一輪、或 Auto Paint 一張）之後，按下和它最後一筆相同的面板按鈕：筆刷、大小、墨效、混色、顏色。
+  // 面板就顯示它用什麼畫的，你下一筆也接著用這支筆，想換隨時再按。用的是引擎自己的按鈕處理，所以面板和筆刷一定一致。
+  const SIZES = [[0.1, 'ultra-small'], [0.25, 'extra-small'], [0.5, 'small'], [1, 'medium'], [2, 'large'], [3, 'extra-large'], [5, 'extra-extra-large'], [10, 'huge']];
+  const COLORS = { 0: 'black', 1: 'white', 2: 'dark_gray', 3: 'medium_gray_new', 4: 'light_gray_new', 5: 'green', 6: 'orange', 7: 'brown', 8: 'green_dark',
+    9: 'blue_dark', 10: 'purple', 11: 'lime', 12: 'light_gray', 13: 'blue_gray', 14: 'terra_cotta', 15: 'olive_green', 16: 'pink', 17: 'wine_red',
+    18: 'gold_orange', 19: 'gray_brown', 20: 'sage_gray', 21: 'brick_red', 22: 'silver', 23: 'beige', 24: 'gray_green', 25: 'tan', 26: 'khaki',
+    27: 'dusty_rose', 28: 'mauve_gray', 29: 'medium_gray', 30: 'red', 31: 'yellow', 32: 'blue', 34: 'coral', 35: 'mint' };
+  function press(sel) {
+    const b = document.querySelector(sel), W = window; if (!b) return false;
+    if (W._elementLastTriggerTime) W._elementLastTriggerTime.delete(b);    // the buttons ignore a second press within 300 ms
+    if (W._elementTouchHandled) W._elementTouchHandled.delete(b);
+    b.click(); return true;
+  }
+  const hex = c => '#' + c.slice(0, 3).map(v => Math.max(0, Math.min(255, Math.round(+v || 0))).toString(16).padStart(2, '0')).join('').toUpperCase();
+  const lastStroke = E => { for (let i = E.length - 1; i >= 0; i--) if (E[i].m === 'mp' && E[i].strokeData) return E[i].strokeData; return null; };
+  function showBrush(sd) {
+    const done = {};
+    if (!sd) return done;
+    try {
+      if (sd.brushMode >= 1 && sd.brushMode <= 7) done.mode = press('.brush-mode-btn[data-mode="' + (sd.brushMode | 0) + '"]');
+      if (sd.baseBrushSize > 0) {
+        let best = SIZES[0]; for (const z of SIZES) if (Math.abs(Math.log(z[0] / sd.baseBrushSize)) < Math.abs(Math.log(best[0] / sd.baseBrushSize))) best = z;
+        done.size = press('.brush-size-btn[data-size="' + best[1] + '"]');
+      }
+      if (sd.useSharpen != null) done.ink = press('.ink-effect-btn[data-effect="' + (sd.useSharpen | 0) + '"]');
+      if (sd.useSpectralMix) done.blend = press('.blendmode-btn[data-mode="3"]');
+      else if (sd.keyBlendMode != null) done.blend = press('.blendmode-btn[data-mode="' + (sd.keyBlendMode | 0) + '"]');
+      const metal = sd.metalInk | 0;
+      if (metal === 1 || metal === 2) done.color = press('.color-swatch[data-color="metal_' + (metal === 1 ? 'gold' : 'silver') + '"]');
+      else if (sd.brushColorMode === 33 && Array.isArray(sd.customBrushColor)) {
+        const i = $('custom-brush-color'), t = $('custom-brush-color-text');
+        if (i && t) { i.value = t.value = hex(sd.customBrushColor); i.dispatchEvent(new Event('change')); done.color = true; }
+      } else if (COLORS[sd.brushColorMode]) {
+        const c = COLORS[sd.brushColorMode];
+        done.color = press('.color-swatch[data-color="' + c + '"]') || press('.brush-color-btn[data-color="' + c + '"]');
+      }
+    } catch (e) { console.warn('[draw-along] could not show the brush on the panel', e); }
+    return done;
+  }
+
   // ── one turn: the apprentice draws n strokes (it may hand back early after the first) ──
   async function turn(n) {
     if (st.busy) return { ok: false, error: 'busy' };
     if (window.testMode) { say(MSG.test, 'bad'); return { ok: false, error: 'test mode' }; }
     st.busy = true; render();
-    let saved = null;
+    let saved = null, itsBrush = null;
     try {
       const m = await load(), { HW, H, BN, makeHoles, BRUSH: BRUSH_LIB, AUTO_DATA, C17 } = m;
       if (!(await ensureRecording())) return { ok: false, error: 'not recording' };
@@ -348,6 +399,7 @@
         canvasBackgroundColor: bg, initialBrushColorMode: gev[0].strokeData.brushColorMode, initialPanelToggles: liveToggles(), initialFlowEffect: liveEffects(), events: gev };
       say(MSG.draw, 'think');
       await playThenContinue(one, full, lastT(gev) + 15000);
+      itsBrush = lastStroke(gev);
       const R = live(); st.R = R; st.lastMine = R.events.length - 1;
       say(stopped ? MSG.stopped + ' — ' + MSG.yours : MSG.yours, 'ok');
       return { ok: true, strokes: G.length, stopped };
@@ -356,19 +408,21 @@
       return { ok: false, error: String(e && e.message || e) };
     } finally {
       if (saved) restoreState(saved);
+      if (itsBrush) showBrush(itsBrush);           // the panel shows the brush it drew with
       st.busy = false; shield.off(); render();
     }
   }
 
   // ── after you lift the pen ──
-  function afterStroke(L0) {
+  function afterStroke(wasRec) {
     if (st.busy || st.down) return;
-    const R = live(); if (!R) return;
     if (!recording()) {
-      if (!window.testMode && paperCount() > L0) st.extra = true;      // a stroke that no recording has
+      const mask = $('mask-mode-toggle');
+      if (!wasRec && !window.testMode && !(mask && mask.checked)) st.extra = true;      // you drew on the paper while nothing was recording
       if (st.on && st.ready) { st.on = false; st.ready = false; say(MSG.recOff, 'bad'); render(); }
       return;
     }
+    const R = live(); if (!R) return;
     if (!st.used) return;
     const E = R.events, last = E[E.length - 1];
     if (last && last.m === 'md') return;                     // a stroke is still going on
@@ -378,9 +432,9 @@
     const fresh = strokesOf(E).some(s => s.i0 > st.lastMine && s.i0 >= st.from && s.mp.author !== 'ghost');
     if (fresh) turn(1);
   }
-  let L0 = 0;
-  document.addEventListener('pointerdown', e => { if (e.target && e.target.tagName === 'CANVAS') { st.down = true; L0 = paperCount(); } }, true);
-  const up = () => { if (!st.down) return; st.down = false; const l0 = L0; setTimeout(() => afterStroke(l0), 450); };
+  let recAtDown = false;
+  document.addEventListener('pointerdown', e => { if (e.target && e.target.tagName === 'CANVAS') { st.down = true; recAtDown = recording(); } }, true);
+  const up = () => { if (!st.down) return; st.down = false; const r = recAtDown; setTimeout(() => afterStroke(r), 450); };
   document.addEventListener('pointerup', up, true);
   document.addEventListener('pointercancel', up, true);
 
@@ -446,6 +500,7 @@
     on: () => setOn(true),
     off: () => setOn(false),
     turn: n => { st.used = true; return turn(n || 1); },
+    showBrush: sd => showBrush(sd || lastStroke((live() || { events: [] }).events)),     // press the panel buttons for a stroke's brush
     // from: event index where the strokes it can see begin; answered: index of the last event already answered
     state: () => ({ on: st.on, ready: st.ready, busy: st.busy, model: MODEL, unseen: st.extra, from: st.from, answered: st.lastMine }),
   };
