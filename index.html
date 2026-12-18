@@ -1137,13 +1137,13 @@
 
     <!-- Auto Paint 自動繪畫: the apprentice model (apprentice/) paints a whole picture by itself -->
     <div class="load-section">
-      <button id="auto-paint-btn" class="action-btn load-btn" title="自動繪畫：學徒模型自己畫完一整張（畫布上有你的筆時會先問，並沿用目前的紙）" aria-label="Auto Paint: the apprentice model composes and paints a whole picture by itself. If the canvas has your strokes it asks first and keeps the current paper size. API: window.inkfieldAutoPaint()">Auto Paint 自動繪畫</button>
+      <button id="auto-paint-btn" class="action-btn load-btn" title="Auto Paint: the apprentice paints a whole picture by itself (if the canvas has your strokes it asks first and keeps the current paper)" aria-label="Auto Paint: the apprentice model composes and paints a whole picture by itself. If the canvas has your strokes it asks first and keeps the current paper size. API: window.inkfieldAutoPaint()">Auto Paint</button>
     </div>
 
     <!-- Draw Along 陪畫: you draw a stroke, the apprentice (apprentice/draw-along.js) reads the strokes on the paper and answers with one -->
     <div class="load-section">
-      <button id="draw-along-btn" class="action-btn load-btn" aria-pressed="false" title="陪畫：打開後，你每畫一筆，學徒讀進紙上的筆再接著畫一筆（沒在錄影時會自動開始錄影）" aria-label="Draw Along: when on, after every stroke you draw, the apprentice reads the strokes on the paper and answers with a stroke of its own. Starts recording if it is off. API: window.inkfieldDrawAlong.on() / .off()">Draw Along 陪畫</button>
-      <button id="draw-along-turn-btn" class="action-btn load-btn" title="換學徒畫：學徒現在畫一筆（空白的紙也可以）" aria-label="Its Turn: the apprentice draws one stroke now, also on empty paper. API: window.inkfieldDrawAlong.turn()">Its Turn 換學徒畫</button>
+      <button id="draw-along-btn" class="action-btn load-btn" aria-pressed="false" title="Draw Along: when on, after every stroke you draw, the apprentice reads the strokes on the paper and answers with one (starts recording if it is off)" aria-label="Draw Along: when on, after every stroke you draw, the apprentice reads the strokes on the paper and answers with a stroke of its own. Starts recording if it is off. API: window.inkfieldDrawAlong.on() / .off()">Draw Along</button>
+      <button id="draw-along-turn-btn" class="action-btn load-btn" title="Its Turn: the apprentice draws one stroke now (also on empty paper)" aria-label="Its Turn: the apprentice draws one stroke now, also on empty paper. API: window.inkfieldDrawAlong.turn()">Its Turn</button>
     </div>
     <div id="draw-along-status" role="status" aria-live="polite" hidden></div>
 
@@ -1890,7 +1890,7 @@
     })();
   </script>
   <!-- ▲ -->
-  <script src="apprentice/auto-paint.js?v=5" defer></script>
+  <script src="apprentice/auto-paint.js?v=9" defer></script>
   <script src="apprentice/draw-along.js?v=2" defer></script>
 </body>
 

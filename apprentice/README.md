@@ -72,11 +72,11 @@ inkField 的 **Auto Paint 自動繪畫** 按鈕（在 *Art System Log* 面板）
 
 ## Draw Along 陪畫
 
-Under Auto Paint there are two more buttons. With **Draw Along 陪畫** you paint together with the apprentice: you draw a stroke, it looks at the strokes on the paper and answers with one of its own.
+Under Auto Paint there are two more buttons. With **Draw Along** you paint together with the apprentice: you draw a stroke, it looks at the strokes on the paper and answers with one of its own.
 
-- Press **Draw Along 陪畫** (it turns green). If inkField is not recording, it starts recording: the apprentice reads the strokes from the recording.
+- Press **Draw Along** (it turns green). If inkField is not recording, it starts recording: the apprentice reads the strokes from the recording.
 - Draw a stroke. When you lift the pen, the apprentice thinks for a moment and draws one stroke. Then it is your turn again.
-- **Its Turn 換學徒畫** makes it draw a stroke right away, also on empty paper.
+- **Its Turn** makes it draw a stroke right away, also on empty paper.
 - While it draws, the canvas does not take your pen. Afterwards the Brush Control panel shows the brush of its stroke (brush mode, size, ink effect, blend mode, colour), and your next stroke goes on with that brush until you pick another. The panel switches (Paper, Grid, Loop…) stay as you left them.
 - It sees the strokes in the recording since the last Clear (the Clear button or the Space key). A picture that was just played (Auto Paint, Play, Load Json) or a recording you just stopped becomes the start of the new recording, so it sees those strokes too. Strokes drawn while nothing was recording stay on the paper, but it cannot see them; the line under the buttons says so.
 - **Stop** saves the recording as usual, the apprentice's strokes included (their `mp` event has `"author": "ghost"`).
@@ -87,11 +87,11 @@ Under Auto Paint there are two more buttons. With **Draw Along 陪畫** you pain
 
 ### 中文
 
-Auto Paint 下面還有兩顆按鈕。**Draw Along 陪畫** 讓你和學徒一起畫：你畫一筆，學徒看紙上已經有的筆，接著畫一筆。
+Auto Paint 下面還有兩顆按鈕。**Draw Along**（陪畫）讓你和學徒一起畫：你畫一筆，學徒看紙上已經有的筆，接著畫一筆。
 
-- 按 **Draw Along 陪畫**（按鈕變綠）。inkField 沒在錄影的話會自動開始錄影：學徒是從錄影裡讀筆的。
+- 按 **Draw Along**（按鈕變綠）。inkField 沒在錄影的話會自動開始錄影：學徒是從錄影裡讀筆的。
 - 畫一筆。筆一放開，學徒想一下，畫一筆，再換你。
-- **Its Turn 換學徒畫**：馬上換學徒畫一筆，空白的紙也可以。
+- **Its Turn**（換學徒畫）：馬上換學徒畫一筆，空白的紙也可以。
 - 學徒畫的時候，畫布不接你的筆。畫完之後，Brush Control 面板會顯示它這一筆用的筆（筆刷、大小、墨效、混色、顏色），你下一筆也接著用這支筆，想換隨時再按。面板開關（Paper、Grid、Loop…）維持原樣。
 - 學徒看得到的是錄影裡、上一次清除（Clear 按鈕或空白鍵）之後的筆。剛播完的一張（Auto Paint、Play、Load Json）或剛按 Stop 的錄影，會變成新錄影的開頭，所以那些筆它也看得到。沒在錄影時畫的筆留在紙上，但學徒看不到；按鈕下面那行字會提醒。
 - 按 **Stop** 照常存檔，學徒的筆也在裡面（它們的 `mp` 事件有 `"author": "ghost"`）。

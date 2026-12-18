@@ -23,7 +23,7 @@
   const ON = { pal: true, white: true, bg: true, size: false, spd: true, knob: true, plan: false, len: true, still: true, noval: true,
     long18: true, mouse18: true, len18: true, pstd18: true, spd18: true, ink19: true, vis19: true, blank20: true };
   const WB = [0.337, -0.138, -0.421, -0.556, 0.635], C19K = [2, 2], STEMP = 1, C20B = 0.5, STOP_BIAS = 0.75;
-  const LABEL = 'Auto Paint 自動繪畫';
+  const LABEL = 'Auto Paint';
   let model = null, loading = null, busy = false;
 
   const btn = () => document.getElementById('auto-paint-btn');
@@ -39,7 +39,7 @@
   async function load() {
     if (model) return model;
     if (!loading) loading = (async () => {
-      for (let i = 0; i < FILES.length; i++) { label('Loading model 載入模型 ' + (i + 1) + '/' + FILES.length, true); await loadOne(FILES[i]); progress(i + 1, FILES.length); }
+      for (let i = 0; i < FILES.length; i++) { label('Loading model ' + (i + 1) + '/' + FILES.length, true); await loadOne(FILES[i]); progress(i + 1, FILES.length); }
       const W = window;
       W.INK_HAND.knobs.flowb = 0;
       W.INK_HAND.knobs.stemp = STEMP;       // 要在建立網路之前
@@ -190,7 +190,7 @@
       if (seed == null && !urlSeedUsed) { urlSeedUsed = true; try { const mm = /[?&]seed=(\d+)/.exec(location.search); if (mm) seed = seedOf(mm[1]); } catch (e) {} }
       const { work, rec } = await generate(keep && typeof width !== 'undefined' ? [width, height] : null, { seed, wild: opt.wild });
       try { sessionStorage.setItem(OWN, '1'); } catch (e) {}
-      label('Painting 畫圖中…', true);
+      label('Painting…', true);
       const out = { canvasSize: rec.canvasSize, strokes: work.strokes.length, seed: rec.autoPaint.seed }, json = JSON.stringify(rec);
       return Object.assign(out, play(rec, json));
     } catch (e) {
@@ -204,6 +204,6 @@
   let urlSeedUsed = false;
   window.inkfieldAutoPaint = autoPaint;
   window.inkfieldAutoPaintGenerate = (size, go) => generate(size, go).then(x => x.rec);
-  function wire() { const b = btn(); if (b && !b.__wired) { b.__wired = true; b.addEventListener('click', async () => { const r = await autoPaint(); if (!r.ok && !r.cancelled) label('Auto Paint failed 失敗：' + r.error, false); }); } }
+  function wire() { const b = btn(); if (b && !b.__wired) { b.__wired = true; b.addEventListener('click', async () => { const r = await autoPaint(); if (!r.ok && !r.cancelled) label('Auto Paint failed: ' + r.error, false); }); } }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
 })();
