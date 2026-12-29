@@ -54,12 +54,46 @@ INCLUDE_DIRS = [
 ]
 
 # Inside INCLUDE_DIRS, drop files matching these rules.
-# For lib/, we only want the engine deps + demo.json (not the test recordings).
+# For lib/, we only want the engine deps + demo.json + 0.json (not the test
+# recordings). 0.json must ship: the patched index.html (see
+# COLLECTOR_REGEX_*) auto-plays lib/0.json when opened with no hash.
 def should_skip(rel_path: str) -> bool:
-    # Drop every lib/*.json except demo.json
     if rel_path.startswith("lib/") and rel_path.endswith(".json"):
-        return Path(rel_path).name != "demo.json"
+        return Path(rel_path).name not in ("demo.json", "0.json")
     return False
+
+
+# --- index.html build-time patch -------------------------------------------
+# The web version (repo root) must open in artist mode when no hash is given,
+# so the source keeps the strict collector regex. The mint zip must instead
+# auto-play lib/0.json when a collector opens index.html directly, so we
+# relax the check only at packaging time.
+COLLECTOR_REGEX_OLD = (
+    "!_isFxhash && window.location.search.indexOf('_artist:1') === -1"
+    " && /^[1-9]\\d*$/.test(_hashId)"
+)
+COLLECTOR_REGEX_NEW = (
+    "!_isFxhash && window.location.search.indexOf('_artist:1') === -1"
+    " && (_hashId === '' || /^\\d+$/.test(_hashId))"
+)
+
+
+def patch_index_html(text: str) -> str:
+    """Relax the collector-mode check for the mint bundle.
+
+    Hard-fails if the expected source string is missing or ambiguous —
+    a silent no-op here would ship a zip that opens in artist mode.
+    """
+    count = text.count(COLLECTOR_REGEX_OLD)
+    if count != 1:
+        sys.exit(
+            f"[mint] ERROR: collector-mode patch failed — expected exactly 1 "
+            f"occurrence of the strict regex condition in index.html, found {count}.\n"
+            f"  looked for: {COLLECTOR_REGEX_OLD}\n"
+            f"  index.html has changed; update COLLECTOR_REGEX_OLD in "
+            f"scripts/build_mint_zip.py before building."
+        )
+    return text.replace(COLLECTOR_REGEX_OLD, COLLECTOR_REGEX_NEW)
 
 
 def get_version() -> str:
@@ -100,12 +134,20 @@ def main() -> None:
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
         for name in INCLUDE_FILES:
             p = ROOT / name
-            if p.exists():
+            if not p.exists():
+                print(f"  - {name} (missing, skipped)")
+                continue
+            if name == "index.html":
+                patched = patch_index_html(p.read_text(encoding="utf-8"))
+                data = patched.encode("utf-8")
+                zf.writestr(f"{arc_root}/{name}", data)
+                total_bytes += len(data)
+                file_count += 1
+                print(f"  + {name} (patched: collector mode accepts empty hash → plays lib/0.json)")
+            else:
                 total_bytes += add_file(zf, p, arc_root)
                 file_count += 1
                 print(f"  + {name}")
-            else:
-                print(f"  - {name} (missing, skipped)")
 
         for d in INCLUDE_DIRS:
             base = ROOT / d
