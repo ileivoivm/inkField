@@ -130,6 +130,9 @@
 
   .block { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--mark); margin-top: 44px; }
   .block div { padding: 8px 10px 10px; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); min-width: 0; overflow-wrap: anywhere; }
+  .block .two { grid-column: span 2; }
+  .meta .col, .meta .col a { color: var(--mark); }
+  .col a, .block a { text-underline-offset: 4px; text-decoration-thickness: 1px; }   /* 名字裡常有底線，連結的線往下移才看得到 */
   .block small { display: block; color: var(--dim); font-size: 10px; letter-spacing: 0.06em; }
   @media (max-width: 640px) { .block { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .more { margin: 26px 0 0; max-width: 62em; font: 400 14px/1.7 var(--body); color: var(--dim); }
@@ -234,7 +237,7 @@
 <script>
 (function () {
   'use strict';
-  var W = null, ART = '', META = null;                  // 作品由網址的 ?id= 決定，資料從 gallery 的 index.json 和 recordings/ 抓
+  var W = null, ART = '', META = null, COL = null;                  // 作品由網址的 ?id= 決定，資料從 gallery 的 index.json 和 recordings/ 抓
   var $ = function (id) { return document.getElementById(id); };
   function f(n) { return Math.round(n * 100) / 100; }
   function nn(i) { return (i < 9 ? '0' : '') + (i + 1); }
@@ -309,7 +312,7 @@
   function render() {
     var w = W, n = w.strokes.length; prep(w);
     var tn = w.tone, U = w.w / 1000;                      // U：圖裡的尺寸都照 1000 px 寬的畫布訂，其他尺寸等比例
-    $('meta').innerHTML = '<span><b>' + esc(w.title || w.f) + '</b></span>' + (w.author ? '<span>' + esc(w.author) + '</span>' : '') + '<span>seed ' + esc(w.seed) + '</span><span>' + n + ' strokes</span><span>' + w.pts + ' points</span><span>' + (w.maxT / 1000).toFixed(3) + ' s</span><span>' + w.w + ' × ' + w.h + ' px</span>';
+    $('meta').innerHTML = '<span><b>' + esc(w.title || w.f) + '</b></span>' + (w.author ? '<span>' + esc(w.author) + '</span>' : '') + (w.col ? '<span class="col">● collected by <a href="' + w.col.url + '" target="_blank" rel="noopener">' + esc(w.col.who) + '</a></span>' : '') + '<span>seed ' + esc(w.seed) + '</span><span>' + n + ' strokes</span><span>' + w.pts + ' points</span><span>' + (w.maxT / 1000).toFixed(3) + ' s</span><span>' + w.w + ' × ' + w.h + ' px</span>';
 
     // fig.2 路徑主圖 + 明暗分布（往框內長）+ 重心
     var o = svgOpen(w, 'All strokes on the canvas');
@@ -513,7 +516,8 @@
     $('cap-hand').textContent = 't  x  y  p   ' + w.pts + ' points   ' + (w.pts * 4) + ' numbers   time (ms) , position (px) , ' + (w.hasP ? 'pressure (0–100)' : 'pressure not recorded') + '   bold = pen down';
 
     $('block').innerHTML = [['PROJECT', 'inkField'], ['ARTIST', w.author || '—'], ['RECORDING', w.title ? w.title + '  (' + w.f + ')' : w.f], ['SEED', w.seed], ['CANVAS', w.w + ' × ' + w.h + ' px'], ['STROKES / POINTS', n + ' / ' + w.pts], ['DURATION', (w.maxT / 1000).toFixed(3) + ' s'], ['ENGINE', w.engine || '—']]
-      .map(function (c) { return '<div><small>' + c[0] + '</small>' + esc(c[1]) + '</div>'; }).join('');
+      .map(function (c) { return '<div><small>' + c[0] + '</small>' + esc(c[1]) + '</div>'; }).join('') +
+      (w.col ? '<div class="two"><small>COLLECTOR</small>' + esc(w.col.who) + '</div><div class="two"><small>TOKEN</small><a href="' + w.col.url + '" target="_blank" rel="noopener">inkField ' + (w.col.token < 10 ? '0' : '') + w.col.token + ' / 50 , OpenSea →</a></div>' : '');
     document.title = (w.title || w.f) + ' — path data — InkField Gallery';
     startReplay();
   }
@@ -661,10 +665,15 @@
       META = (idx.items || []).filter(function (i) { return String(i.id) === String(id); })[0];
       if (!META) throw new Error('Work not found: ' + id);
       var av = $('a-view'); av.href = './view.html?id=' + encodeURIComponent(id); av.style.display = '';
+      // 藏家：gallery/scripts/build_collectors.py 產生。讀不到就不顯示，不影響整頁
+      return fetch('./recordings/collectors.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    }).then(function (cs) {
+      var c = cs && cs.items && cs.items[id];
+      COL = c ? { token: c.token, who: c.name || (c.owner.slice(0, 6) + '…' + c.owner.slice(-4)), url: 'https://opensea.io/item/ethereum/' + cs.contract + '/' + c.token } : null;
       return fetch(META.jsonPath || ('./recordings/' + id + '.json')).then(function (r) { if (!r.ok) throw new Error('Recording not found (' + r.status + ')'); return r.json(); });
     }).then(function (R) {
       W = parseRecording(R, id + '.json');
-      W.f = '#' + id; W.title = META.title || ''; W.author = META.author || ''; if (!W.engine) W.engine = META.engineVersion || '';
+      W.f = '#' + id; W.col = COL; W.title = META.title || ''; W.author = META.author || ''; if (!W.engine) W.engine = META.engineVersion || '';
       return META.thumbnail ? loadImage(META.thumbnail) : null;
     }).then(function (im) {
       if (im) { ART = im.src; try { W.tone = measureTone(im, W.bg); } catch (e) { W.tone = null; } }

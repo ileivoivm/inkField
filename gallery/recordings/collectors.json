@@ -1,0 +1,256 @@
+{
+  "updated": "2026-12-29",
+  "contract": "0x05fbbeccecb61f710e5b3907a68b28df21965a82",
+  "items": {
+    "1": {
+      "token": 1,
+      "name": "SonSV1",
+      "owner": "0x3e290646dffaff4bdb1d4afd4d85daaf9314ea76"
+    },
+    "2": {
+      "token": 2,
+      "name": "IconicMomentsNFT",
+      "owner": "0xc72a3650e660d548256472566a4030c80c264a47"
+    },
+    "3": {
+      "token": 3,
+      "name": "",
+      "owner": "0x0c38bbfe26fb1ccd7f98ddff1c8f941e13a17074"
+    },
+    "4": {
+      "token": 4,
+      "name": "",
+      "owner": "0x078a4afb6a3cc50e67600945ab7f0f222b170761"
+    },
+    "5": {
+      "token": 5,
+      "name": "Yiiii",
+      "owner": "0x2c5f6ac6be2e5a25ffc667984088e7b979f52267"
+    },
+    "6": {
+      "token": 6,
+      "name": "sqda1",
+      "owner": "0x8da009567c4372998fef2cd3d4e7e88112839937"
+    },
+    "7": {
+      "token": 7,
+      "name": "Duane_Ang",
+      "owner": "0x765476239771a6b413b319391f10ff9063daf973"
+    },
+    "8": {
+      "token": 8,
+      "name": "Sunsunny_",
+      "owner": "0x9dbedf5dfcd0e1bac33775eac459cd9bcb5d3cf0"
+    },
+    "11": {
+      "token": 10,
+      "name": "elCastor",
+      "owner": "0x9f7064dfe6ca5856b3afd7a3b3974686a35bdab5"
+    },
+    "12": {
+      "token": 11,
+      "name": "xxMRxx",
+      "owner": "0x68383ecb301563dec6a2b58c18e2252eeef4c952"
+    },
+    "13": {
+      "token": 12,
+      "name": "MonkeBagz",
+      "owner": "0x5323b7c3cc89d3a0f8641f6472dde80dbfa05bca"
+    },
+    "14": {
+      "token": 13,
+      "name": "TopShelfVault",
+      "owner": "0x21adb4aaddb2d02715ff51b1f0cdc839f72e3695"
+    },
+    "15": {
+      "token": 14,
+      "name": "_Darth_Gator_",
+      "owner": "0xfefe1e64257bcf8b0954aeddd5e22d26e2ff22bc"
+    },
+    "16": {
+      "token": 15,
+      "name": "iajvault.eth",
+      "owner": "0x560962063aa6b854dc04b83fe2e23ca02d885264"
+    },
+    "17": {
+      "token": 16,
+      "name": "gcan",
+      "owner": "0xaac709a19274b53a9ce099e66c672422c019df7d"
+    },
+    "19": {
+      "token": 18,
+      "name": "Duane_Ang",
+      "owner": "0x765476239771a6b413b319391f10ff9063daf973"
+    },
+    "22": {
+      "token": 21,
+      "name": "seb84",
+      "owner": "0x583ae119188997bc402c85ff49cb0e8a703789ae"
+    },
+    "23": {
+      "token": 22,
+      "name": "pinkecho",
+      "owner": "0xbb5f929976f2398eb58a648f6eeff3ee61756b07"
+    },
+    "24": {
+      "token": 23,
+      "name": "otoalchemist",
+      "owner": "0xde4b72239f6d6e2342cbc48ca8fb04e05a25f1c7"
+    },
+    "25": {
+      "token": 24,
+      "name": "Almeria",
+      "owner": "0x6375509c420d4752ac3b61d4f286306874f92bd1"
+    },
+    "26": {
+      "token": 25,
+      "name": "drwhetfaartz.eth",
+      "owner": "0xc6234427c69e3bd5fff0dd6945bd6d7a3471f542"
+    },
+    "27": {
+      "token": 26,
+      "name": "Duane_Ang",
+      "owner": "0x765476239771a6b413b319391f10ff9063daf973"
+    },
+    "28": {
+      "token": 27,
+      "name": "mysc",
+      "owner": "0x72b511e34c788811f8e429558efbc023cb64eda5"
+    },
+    "29": {
+      "token": 28,
+      "name": "sadhw",
+      "owner": "0x53d4e41900decf004ebe9cefa0396dac1257ff30"
+    },
+    "30": {
+      "token": 29,
+      "name": "RR-Transaction",
+      "owner": "0x696dccfc16eede10129afa2acd8946d4cdf709ef"
+    },
+    "31": {
+      "token": 30,
+      "name": "EDOUARD_",
+      "owner": "0x686158b2df5cf38d948326fc7f8faac6f3bfd7df"
+    },
+    "33": {
+      "token": 32,
+      "name": "sqda1",
+      "owner": "0x8da009567c4372998fef2cd3d4e7e88112839937"
+    },
+    "34": {
+      "token": 33,
+      "name": "epsie",
+      "owner": "0x1c6aeed8c91db1aa949df0508c4ec511e116a2f6"
+    },
+    "35": {
+      "token": 34,
+      "name": "SonSV1",
+      "owner": "0x3e290646dffaff4bdb1d4afd4d85daaf9314ea76"
+    },
+    "36": {
+      "token": 35,
+      "name": "Aldover",
+      "owner": "0x9fca5cb296333aa780d3367951f766ab3d7d4098"
+    },
+    "46": {
+      "token": 36,
+      "name": "Suparno67-mob",
+      "owner": "0x89d53e8612e8416bf960dc9444ce0e2a0878a582"
+    },
+    "50": {
+      "token": 37,
+      "name": "sqda1",
+      "owner": "0x8da009567c4372998fef2cd3d4e7e88112839937"
+    },
+    "52": {
+      "token": 39,
+      "name": "MR-MP101",
+      "owner": "0x1588d035d4f6ede0f8195b8191e3c14b00621fa2"
+    },
+    "53": {
+      "token": 40,
+      "name": "Duane_Ang",
+      "owner": "0x765476239771a6b413b319391f10ff9063daf973"
+    },
+    "54": {
+      "token": 41,
+      "name": "iancr-vault",
+      "owner": "0x37769c5bdd7a43b0b52958ca51bdace1556c96bf"
+    },
+    "55": {
+      "token": 42,
+      "name": "Synthetic_Taxonomy",
+      "owner": "0x84b789c5022796c6b16fbbe7732e9ce900bb13ba"
+    },
+    "56": {
+      "token": 43,
+      "name": "javaing",
+      "owner": "0x7ff3c36212f5b10846b7a2569b7b8a822a900050"
+    },
+    "57": {
+      "token": 44,
+      "name": "otoalchemist",
+      "owner": "0xde4b72239f6d6e2342cbc48ca8fb04e05a25f1c7"
+    },
+    "58": {
+      "token": 45,
+      "name": "FABDAO-Art-Bank",
+      "owner": "0x992f0201ff7ee158a8baf638549d0ad1cbcc27ef"
+    },
+    "59": {
+      "token": 46,
+      "name": "",
+      "owner": "0x0b616c19bac179d8da000e54ce306695bac64679"
+    },
+    "61": {
+      "token": 48,
+      "name": "NFTCake",
+      "owner": "0x689fd9a89c8ac640ee7ce6d1132447e68191e61f"
+    },
+    "62": {
+      "token": 49,
+      "name": "QuantumHistory",
+      "owner": "0x235a063b48c19a32cd3289802a326b3bbb667e8e"
+    },
+    "63": {
+      "token": 50,
+      "name": "MR-MP101",
+      "owner": "0x1588d035d4f6ede0f8195b8191e3c14b00621fa2"
+    },
+    "64": {
+      "token": 19,
+      "name": "delronde",
+      "owner": "0x2206445d241ccb7dae93b2d2acfc67f75b90fd76"
+    },
+    "66": {
+      "token": 20,
+      "name": "MonkeBagz",
+      "owner": "0x5323b7c3cc89d3a0f8641f6472dde80dbfa05bca"
+    },
+    "67": {
+      "token": 31,
+      "name": "MyMoDA",
+      "owner": "0xef34feb024f0a6f4d5cf3a7cd30bb0f041a6af58"
+    },
+    "68": {
+      "token": 38,
+      "name": "MyMoDA",
+      "owner": "0xef34feb024f0a6f4d5cf3a7cd30bb0f041a6af58"
+    },
+    "69": {
+      "token": 9,
+      "name": "",
+      "owner": "0xa5327ec0c858d649a5f9a98ba5cd93dcd11ea323"
+    },
+    "70": {
+      "token": 17,
+      "name": "0x_d0839",
+      "owner": "0x23bf9089bd3fbe80f63b46bd2715eb8c322d0839"
+    },
+    "71": {
+      "token": 47,
+      "name": "NFTCake",
+      "owner": "0x689fd9a89c8ac640ee7ce6d1132447e68191e61f"
+    }
+  }
+}
